@@ -92,6 +92,9 @@ def run_pointwise(
                     + "\n"
                     + case.model_output,
                     "model": judge.model,
+                    "provider": judge.provider,
+                    "provider_mode": judge.provider_mode,
+                    "api_call_count": judge.api_call_count,
                     "verdict": verdict.model_dump(),
                     "latency_ms": round(dt, 3),
                     "prompt_tokens": prompt_tokens,
@@ -103,11 +106,21 @@ def run_pointwise(
                     "case_id": case.case_id,
                     "verdict": verdict.model_dump(),
                     "latency_ms": round(dt, 3),
+                    "provider": judge.provider,
+                    "provider_mode": judge.provider_mode,
+                    "api_call_count": judge.api_call_count,
                 }
             )
         else:
             judged.append(
-                {"case_id": case.case_id, "error": error, "latency_ms": round(dt, 3)}
+                {
+                    "case_id": case.case_id,
+                    "error": error,
+                    "latency_ms": round(dt, 3),
+                    "provider": judge.provider,
+                    "provider_mode": judge.provider_mode,
+                    "api_call_count": judge.api_call_count,
+                }
             )
 
     n = len(cases) or 1
@@ -116,6 +129,9 @@ def run_pointwise(
         suite_id="pointwise_suite",
         total_cases=len(cases),
         mode="pointwise",
+        provider=judge.provider,
+        provider_mode=judge.provider_mode,
+        api_call_count=judge.api_call_count,
         pass_rate=round(pass_count / n, 4),
         mean_score=round(_mean(scores), 4) if scores else None,
         per_criterion_mean={k: round(_mean(v), 4) for k, v in per_criterion.items()},
@@ -208,6 +224,9 @@ def run_pairwise(
                 "type": "pairwise",
                 "case_id": case.case_id,
                 "model": judge.model,
+                "provider": judge.provider,
+                "provider_mode": judge.provider_mode,
+                "api_call_count": judge.api_call_count,
                 "forward": result.forward.model_dump(),
                 "reverse": result.reverse.model_dump(),
                 "mapped_winner": result.mapped_winner,
@@ -224,6 +243,9 @@ def run_pairwise(
         suite_id="pairwise_suite",
         total_cases=len(cases),
         mode="pairwise",
+        provider=judge.provider,
+        provider_mode=judge.provider_mode,
+        api_call_count=judge.api_call_count,
         win_rate_a=round(wins_a / n, 4),
         win_rate_b=round(wins_b / n, 4),
         tie_rate=round(ties / n, 4),
@@ -244,14 +266,27 @@ def main() -> None:
     parser.add_argument("--provider", default="mock", help="mock | openai_compatible")
     parser.add_argument("--model", default="mock-judge")
     parser.add_argument("--base-url", default=None)
+    parser.add_argument("--temperature", type=float, default=0.0)
+    parser.add_argument("--max-tokens", type=int, default=1024)
+    parser.add_argument("--timeout", type=float, default=60.0)
+    parser.add_argument("--max-retries", type=int, default=2)
     parser.add_argument("--out", default="judge/results")
     args = parser.parse_args()
 
     cases = load_suite(args.suite)
     if isinstance(cases, dict):
         cases = cases.get("cases", [])
+    # Prefer environment variable for API key; never accept via CLI.
+    api_key = os.environ.get("JUDGE_API_KEY")
     judge = build_judge(
-        provider=args.provider, model=args.model, base_url=args.base_url
+        provider=args.provider,
+        model=args.model,
+        base_url=args.base_url,
+        api_key=api_key,
+        temperature=args.temperature,
+        max_tokens=args.max_tokens,
+        timeout_seconds=args.timeout,
+        max_retries=args.max_retries,
     )
     logger = JsonlAuditLogger(os.path.join(args.out, "audit.jsonl"))
 

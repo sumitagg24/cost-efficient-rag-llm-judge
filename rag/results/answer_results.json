@@ -58,7 +58,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.032,
+    "generation_latency_ms": 0.023,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -124,7 +124,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.017,
+    "generation_latency_ms": 0.016,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -190,7 +190,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.014,
+    "generation_latency_ms": 0.023,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -256,7 +256,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.013,
+    "generation_latency_ms": 0.021,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -322,7 +322,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.016,
+    "generation_latency_ms": 0.014,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -388,7 +388,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.015,
+    "generation_latency_ms": 0.017,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -454,7 +454,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.014,
+    "generation_latency_ms": 0.01,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -520,7 +520,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.019,
+    "generation_latency_ms": 0.013,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -586,7 +586,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.015,
+    "generation_latency_ms": 0.016,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -718,7 +718,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.016,
+    "generation_latency_ms": 0.018,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -784,7 +784,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.022,
+    "generation_latency_ms": 0.014,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -850,7 +850,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.022,
+    "generation_latency_ms": 0.014,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -916,7 +916,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.014,
+    "generation_latency_ms": 0.018,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -982,7 +982,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.017,
+    "generation_latency_ms": 0.014,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -1048,7 +1048,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.012,
+    "generation_latency_ms": 0.01,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -1114,7 +1114,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.022,
+    "generation_latency_ms": 0.019,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -1180,7 +1180,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.015,
+    "generation_latency_ms": 0.011,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -1246,7 +1246,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.02,
+    "generation_latency_ms": 0.011,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -1312,7 +1312,7 @@
       "rationale": "Heuristic judge (no LLM provider configured). Answer groundedness inferred from source-name/citation presence.",
       "method": "heuristic"
     },
-    "generation_latency_ms": 0.013,
+    "generation_latency_ms": 0.017,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,

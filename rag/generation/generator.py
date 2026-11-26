@@ -9,6 +9,8 @@ Two providers:
 - ``mock`` (default): deterministic, no API key; builds an answer from the
   retrieved context.  Used when no LLM credentials are available.
 - ``openai_compatible``: calls an OpenAI-compatible chat-completions endpoint.
+  When explicitly selected, provider failures are raised as ``GenerationError``
+  and never silently fall back to mock.
 """
 
 from __future__ import annotations
@@ -24,6 +26,17 @@ from rag.config import settings
 from rag.retrieval.retriever import ChunkRecord
 
 
+class GenerationError(Exception):
+    """Raised when the configured generation provider fails.
+
+    Never silently falls back to mock when a real provider is explicitly
+    configured.  Original error details are preserved without exposing
+    credentials.
+    """
+
+    pass
+
+
 @dataclass
 class GenerationResult:
     answer: str
@@ -34,6 +47,8 @@ class GenerationResult:
     model: str = ""
     latency_ms: float = 0.0
     provider: str = "mock"
+    api_call_count: int = 0
+    error: Optional[str] = None
 
 
 def _format_context(chunks: List[ChunkRecord]) -> str:
@@ -85,7 +100,17 @@ class GroundedGenerator:
     ) -> GenerationResult:
         start = time.perf_counter()
         if self.provider == "openai_compatible":
-            result = self._generate_openai_compatible(question, chunks)
+            try:
+                result = self._generate_openai_compatible(question, chunks)
+            except GenerationError as exc:
+                result = GenerationResult(
+                    answer="",
+                    citations=[],
+                    model=self.model,
+                    provider="openai_compatible",
+                    api_call_count=0,
+                    error=str(exc),
+                )
         else:
             result = self._generate_mock(question, chunks)
         result.latency_ms = round((time.perf_counter() - start) * 1000.0, 3)
@@ -195,25 +220,49 @@ class GroundedGenerator:
             "max_tokens": settings.llm_max_tokens,
         }
 
-        try:
-            with httpx.Client(timeout=60.0) as client:
-                response = client.post(
-                    f"{base_url.rstrip('/')}/chat/completions",
-                    headers=headers,
-                    json=payload,
-                )
-                response.raise_for_status()
-                data = response.json()
-        except Exception as exc:  # noqa: BLE001
-            # Fall back to mock so the API stays functional offline.
-            return GenerationResult(
-                answer=(
-                    f"LLM provider unavailable ({exc}). "
-                    "No grounded answer could be generated."
-                ),
-                citations=citations,
-                model=self.model,
-                provider="openai_compatible",
+        timeout = settings.llm_timeout
+        max_retries = settings.llm_max_retries
+
+        last_error: Optional[str] = None
+        data = None
+        api_call_count = 0
+        for attempt in range(max_retries + 1):
+            api_call_count += 1
+            try:
+                with httpx.Client(timeout=timeout) as client:
+                    response = client.post(
+                        f"{base_url.rstrip('/')}/chat/completions",
+                        headers=headers,
+                        json=payload,
+                    )
+                    response.raise_for_status()
+                    data = response.json()
+                    break
+            except httpx.HTTPStatusError as exc:
+                # Capture HTTP error details without exposing credentials.
+                last_error = f"HTTP {exc.response.status_code}"
+                if attempt < max_retries:
+                    time.sleep(0.5 * (attempt + 1))
+            except httpx.ConnectError as exc:
+                last_error = "connection refused"
+                if attempt < max_retries:
+                    time.sleep(0.5 * (attempt + 1))
+            except httpx.TimeoutException as exc:
+                last_error = "request timeout"
+                if attempt < max_retries:
+                    time.sleep(0.5 * (attempt + 1))
+            except Exception as exc:  # noqa: BLE001
+                # Sanitize: never include API key or URL in error message.
+                last_error = type(exc).__name__
+                if attempt < max_retries:
+                    time.sleep(0.5 * (attempt + 1))
+
+        if data is None:
+            # Real provider explicitly configured but all retries exhausted.
+            # Never silently fall back to mock.
+            raise GenerationError(
+                f"LLM provider failed after {api_call_count} attempt(s): "
+                f"{last_error or 'unknown error'}"
             )
 
         choice = data.get("choices", [{}])[0]
@@ -228,6 +277,7 @@ class GroundedGenerator:
             total_tokens=usage.get("total_tokens"),
             model=data.get("model", self.model),
             provider="openai_compatible",
+            api_call_count=api_call_count,
         )
 
 

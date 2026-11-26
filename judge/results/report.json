@@ -1,7 +1,10 @@
 {
-  "report_generated_at": "2026-11-26T19:01:11.609862+00:00",
+  "report_generated_at": "2026-11-26T20:32:28.886233+00:00",
   "suite_id": "pairwise_suite",
   "mode": "pairwise",
+  "provider": "mock",
+  "provider_mode": "mock",
+  "api_call_count": 0,
   "total_cases": 3,
   "pass_rate": null,
   "mean_score": null,
@@ -12,6 +15,6 @@
   "position_flip_rate": 0.3333,
   "test_retest_agreement": null,
   "adversarial_failure_rate": null,
-  "total_tokens": 1438,
-  "estimated_cost_usd": 0.002517
+  "total_tokens": 1536,
+  "estimated_cost_usd": 0.002688
 }

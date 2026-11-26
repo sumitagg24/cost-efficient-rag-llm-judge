@@ -94,6 +94,12 @@ class Settings(BaseSettings):
     )
     llm_temperature: float = Field(default=0.0, ge=0.0, le=2.0)
     llm_max_tokens: int = Field(default=512, ge=1)
+    llm_timeout: float = Field(
+        default=60.0, ge=1.0, description="LLM request timeout in seconds."
+    )
+    llm_max_retries: int = Field(
+        default=2, ge=0, description="LLM request retry count."
+    )
 
     # ------------------------------------------------------------------ #
     # Application

@@ -50,6 +50,9 @@ class PointwiseVerdict(BaseModel):
     confidence: str = Field(default="medium")  # low | medium | high
     explanation: str
     method: str = "llm_judge"  # llm_judge | heuristic
+    provider: str = "mock"  # mock | openai_compatible
+    provider_mode: str = "mock"  # mock | real
+    api_call_count: int = 0
 
 
 class PairwiseVerdict(BaseModel):
@@ -61,7 +64,10 @@ class PairwiseVerdict(BaseModel):
         description="Per-criterion comparison (scores reflect A minus B tendency).",
     )
     explanation: str
-    method: str = "llm_judge"
+    method: str = "llm_judge"  # llm_judge | heuristic
+    provider: str = "mock"  # mock | openai_compatible
+    provider_mode: str = "mock"  # mock | real
+    api_call_count: int = 0
 
 
 class JudgedCase(BaseModel):
@@ -70,12 +76,18 @@ class JudgedCase(BaseModel):
     tokens: Optional[dict] = None
     latency_ms: Optional[float] = None
     error: Optional[str] = None
+    provider: str = "mock"
+    provider_mode: str = "mock"
+    api_call_count: int = 0
 
 
 class SuiteResult(BaseModel):
     suite_id: str
     total_cases: int
     mode: str  # pointwise | pairwise
+    provider: str = "mock"
+    provider_mode: str = "mock"
+    api_call_count: int = 0
     pass_rate: Optional[float] = None
     mean_score: Optional[float] = None
     per_criterion_mean: Dict[str, float] = Field(default_factory=dict)

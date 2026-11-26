@@ -1,5 +1,5 @@
 # Evaluation Report: pairwise_suite
-Generated: 2026-11-26T19:01:11.609862+00:00
+Generated: 2026-11-26T20:32:28.886233+00:00
 
 ## Summary
 - Mode: pairwise
@@ -12,8 +12,8 @@ Generated: 2026-11-26T19:01:11.609862+00:00
 - Position flip rate: 0.3333
 - Test-retest agreement: None
 - Adversarial failure rate: None
-- Total tokens: 1438
-- Estimated cost (USD): 0.002517
+- Total tokens: 1536
+- Estimated cost (USD): 0.002688
 
 ## Per-criterion mean score
 

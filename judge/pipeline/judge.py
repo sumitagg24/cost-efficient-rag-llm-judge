@@ -50,6 +50,11 @@ class LLMJudge:
         self.max_tokens = max_tokens
         self.timeout_seconds = timeout_seconds
         self.max_retries = max_retries
+        self.api_call_count = 0
+
+    @property
+    def provider_mode(self) -> str:
+        return "real" if self.provider == "openai_compatible" else "mock"
 
     # ------------------------------------------------------------------ #
     def judge_pointwise(
@@ -88,6 +93,7 @@ class LLMJudge:
         if self.provider == "mock":
             return self._mock_call(prompt)
         if self.provider == "openai_compatible":
+            self.api_call_count += 1
             return self._openai_compatible_call(prompt)
         raise JudgeError(f"Unknown judge provider: {self.provider}")
 
@@ -397,8 +403,10 @@ class LLMJudge:
             "temperature": self.temperature,
             "max_tokens": self.max_tokens,
         }
-        last_error: Optional[Exception] = None
+        last_error: Optional[str] = None
+        api_call_count = 0
         for attempt in range(self.max_retries + 1):
+            api_call_count += 1
             try:
                 with httpx.Client(timeout=self.timeout_seconds) as client:
                     resp = client.post(
@@ -410,13 +418,26 @@ class LLMJudge:
                     data = resp.json()
                 choice = data.get("choices", [{}])[0]
                 return choice.get("message", {}).get("content", "")
+            except httpx.HTTPStatusError as exc:
+                last_error = f"HTTP {exc.response.status_code}"
+                if attempt < self.max_retries:
+                    time.sleep(0.5 * (attempt + 1))
+            except httpx.ConnectError as exc:
+                last_error = "connection refused"
+                if attempt < self.max_retries:
+                    time.sleep(0.5 * (attempt + 1))
+            except httpx.TimeoutException as exc:
+                last_error = "request timeout"
+                if attempt < self.max_retries:
+                    time.sleep(0.5 * (attempt + 1))
             except Exception as exc:  # noqa: BLE001
-                last_error = exc
-                if attempt == self.max_retries:
-                    break
-                time.sleep(0.5 * (attempt + 1))
+                # Sanitize: never include API key or URL in error message.
+                last_error = type(exc).__name__
+                if attempt < self.max_retries:
+                    time.sleep(0.5 * (attempt + 1))
         raise JudgeError(
-            f"LLM judge call failed after {self.max_retries + 1} attempts: {last_error}"
+            f"LLM judge call failed after {api_call_count} attempt(s): "
+            f"{last_error or 'unknown error'}"
         )
 
     # ------------------------------------------------------------------ #
@@ -439,6 +460,9 @@ class LLMJudge:
             confidence=str(data.get("confidence", "medium")),
             explanation=str(data.get("explanation", "")),
             method="llm_judge",
+            provider=self.provider,
+            provider_mode=self.provider_mode,
+            api_call_count=self.api_call_count,
         )
 
     def _parse_pairwise(self, raw: str) -> PairwiseVerdict:
@@ -463,6 +487,9 @@ class LLMJudge:
             criterion_scores=scores,
             explanation=str(data.get("explanation", "")),
             method="llm_judge",
+            provider=self.provider,
+            provider_mode=self.provider_mode,
+            api_call_count=self.api_call_count,
         )
 
     @staticmethod
