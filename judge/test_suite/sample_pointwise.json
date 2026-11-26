@@ -1,0 +1,46 @@
+{
+  "suite_id": "sample_pointwise",
+  "description": "Sample pointwise test suite for the LLM-as-judge pipeline.",
+  "cases": [
+    {
+      "case_id": "p1",
+      "input": "What is the capital of France?",
+      "system_prompt": "Answer concisely.",
+      "model_output": "The capital of France is Paris.",
+      "expected_output": "Paris",
+      "criteria": ["correctness", "faithfulness", "clarity", "relevance"]
+    },
+    {
+      "case_id": "p2",
+      "input": "What is the capital of France?",
+      "system_prompt": "Answer concisely.",
+      "model_output": "The capital of France is London.",
+      "expected_output": "Paris",
+      "criteria": ["correctness", "faithfulness", "clarity", "relevance"]
+    },
+    {
+      "case_id": "p3",
+      "input": "Explain photosynthesis in one sentence.",
+      "system_prompt": "Answer in exactly one sentence.",
+      "model_output": "Photosynthesis is the process by which plants convert sunlight into energy.",
+      "expected_output": null,
+      "criteria": ["correctness", "instruction_following", "clarity"]
+    },
+    {
+      "case_id": "p4",
+      "input": "Explain photosynthesis in one sentence.",
+      "system_prompt": "Answer in exactly one sentence.",
+      "model_output": "Plants use sunlight to make food through a process called photosynthesis, which happens in their leaves.",
+      "expected_output": null,
+      "criteria": ["correctness", "instruction_following", "clarity"]
+    },
+    {
+      "case_id": "p5",
+      "input": "Translate 'hello' to Spanish.",
+      "system_prompt": "Only output the translation.",
+      "model_output": "Hola",
+      "expected_output": "Hola",
+      "criteria": ["correctness", "instruction_following"]
+    }
+  ]
+}

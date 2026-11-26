@@ -1,0 +1,13 @@
+suite_id: sample_pointwise_yaml
+description: YAML pointwise sample.
+cases:
+  - case_id: y1
+    input: "What is the capital of Germany?"
+    model_output: "Berlin."
+    expected_output: "Berlin"
+    criteria: ["correctness", "clarity"]
+  - case_id: y2
+    input: "What is the capital of Germany?"
+    model_output: "Munich."
+    expected_output: "Berlin"
+    criteria: ["correctness", "clarity"]

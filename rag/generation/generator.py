@@ -1,0 +1,234 @@
+"""Grounded LLM generation with citations.
+
+The generator receives retrieved chunks and is instructed to answer *only* from
+the supplied evidence, to cite the actual source chunks, and to state plainly
+when no relevant context is available.  Citations reference chunk indices
+([1], [2], ...) mapped back to source documents.
+
+Two providers:
+- ``mock`` (default): deterministic, no API key; builds an answer from the
+  retrieved context.  Used when no LLM credentials are available.
+- ``openai_compatible``: calls an OpenAI-compatible chat-completions endpoint.
+"""
+
+from __future__ import annotations
+
+import json
+import time
+from dataclasses import dataclass, field
+from typing import List, Optional
+
+import httpx
+
+from rag.config import settings
+from rag.retrieval.retriever import ChunkRecord
+
+
+@dataclass
+class GenerationResult:
+    answer: str
+    citations: List[dict] = field(default_factory=list)
+    prompt_tokens: Optional[int] = None
+    completion_tokens: Optional[int] = None
+    total_tokens: Optional[int] = None
+    model: str = ""
+    latency_ms: float = 0.0
+    provider: str = "mock"
+
+
+def _format_context(chunks: List[ChunkRecord]) -> str:
+    lines = []
+    for i, chunk in enumerate(chunks, start=1):
+        source = chunk.document_name
+        loc = f"page {chunk.page}" if chunk.page is not None else "chunk"
+        lines.append(f"[{i}] (source: {source}, {loc}) {chunk.content}")
+    return "\n\n".join(lines)
+
+
+def _build_prompt(question: str, chunks: List[ChunkRecord]) -> str:
+    if not chunks:
+        return (
+            "You are a careful assistant. Answer the question using only the "
+            "supplied evidence. If no relevant evidence is supplied, say that "
+            "the answer cannot be determined from the provided context. Do not "
+            "invent facts or citations.\n\n"
+            f"Question: {question}\n\n"
+            "Retrieved context: (none)\n"
+            "Answer:"
+        )
+    context = _format_context(chunks)
+    return (
+        "You are a careful assistant. Answer the question using ONLY the "
+        "supplied evidence below.\n"
+        "- Cite the sources you use as [1], [2], ... matching the numbered "
+        "context items.\n"
+        "- Do not invent citations or sources.\n"
+        "- If the evidence is insufficient, say so explicitly.\n"
+        "- If the evidence conflicts, report the conflict rather than picking "
+        "one side unsupported.\n"
+        "- Keep the answer separate from citation metadata.\n\n"
+        f"Question: {question}\n\n"
+        f"Retrieved context:\n{context}\n\n"
+        "Answer:"
+    )
+
+
+class GroundedGenerator:
+    def __init__(self) -> None:
+        self.provider = settings.llm_provider
+        self.model = settings.llm_model
+
+    def generate(
+        self,
+        question: str,
+        chunks: List[ChunkRecord],
+    ) -> GenerationResult:
+        start = time.perf_counter()
+        if self.provider == "openai_compatible":
+            result = self._generate_openai_compatible(question, chunks)
+        else:
+            result = self._generate_mock(question, chunks)
+        result.latency_ms = round((time.perf_counter() - start) * 1000.0, 3)
+        return result
+
+    # ------------------------------------------------------------------ #
+    # Mock provider (deterministic, credentials-free)
+    # ------------------------------------------------------------------ #
+    def _generate_mock(
+        self, question: str, chunks: List[ChunkRecord]
+    ) -> GenerationResult:
+        citations = [
+            {
+                "citation_index": i + 1,
+                "chunk_id": c.chunk_id,
+                "document_id": c.document_id,
+                "document_name": c.document_name,
+                "chunk_index": c.chunk_index,
+                "page": c.page,
+                "score": c.score,
+            }
+            for i, c in enumerate(chunks)
+        ]
+
+        if not chunks:
+            answer = (
+                "I could not find any relevant context in the document corpus "
+                "to answer this question. The answer cannot be determined from "
+                "the provided evidence."
+            )
+            return GenerationResult(
+                answer=answer,
+                citations=[],
+                model=self.model,
+                provider="mock",
+            )
+
+        # Deterministic grounded answer: synthesize from top chunks, citing them.
+        top = chunks[0]
+        supporting = chunks[1:]
+        answer_lines = [
+            f"Based on the retrieved evidence [1], {top.content[:300]}".strip(),
+        ]
+        if supporting:
+            answer_lines.append(
+                "Additional supporting context is provided in sources "
+                + ", ".join(f"[{i+2}]" for i in range(len(supporting)))
+                + "."
+            )
+        answer_lines.append(
+            "This answer was generated by the mock (credentials-free) provider "
+            "and is grounded in the retrieved chunks listed above."
+        )
+        answer = " ".join(answer_lines)
+        return GenerationResult(
+            answer=answer,
+            citations=citations,
+            model=self.model,
+            provider="mock",
+        )
+
+    # ------------------------------------------------------------------ #
+    # OpenAI-compatible provider
+    # ------------------------------------------------------------------ #
+    def _generate_openai_compatible(
+        self, question: str, chunks: List[ChunkRecord]
+    ) -> GenerationResult:
+        base_url = settings.llm_base_url
+        if not base_url:
+            raise ValueError(
+                "RAG_LLM_BASE_URL is required for openai_compatible provider"
+            )
+        api_key = settings.llm_api_key
+
+        citations = [
+            {
+                "citation_index": i + 1,
+                "chunk_id": c.chunk_id,
+                "document_id": c.document_id,
+                "document_name": c.document_name,
+                "chunk_index": c.chunk_index,
+                "page": c.page,
+                "score": c.score,
+            }
+            for i, c in enumerate(chunks)
+        ]
+
+        prompt = _build_prompt(question, chunks)
+
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+
+        payload = {
+            "model": self.model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": (
+                        "You are a careful assistant that answers only from "
+                        "supplied evidence and cites sources as [1], [2], ...."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": settings.llm_temperature,
+            "max_tokens": settings.llm_max_tokens,
+        }
+
+        try:
+            with httpx.Client(timeout=60.0) as client:
+                response = client.post(
+                    f"{base_url.rstrip('/')}/chat/completions",
+                    headers=headers,
+                    json=payload,
+                )
+                response.raise_for_status()
+                data = response.json()
+        except Exception as exc:  # noqa: BLE001
+            # Fall back to mock so the API stays functional offline.
+            return GenerationResult(
+                answer=(
+                    f"LLM provider unavailable ({exc}). "
+                    "No grounded answer could be generated."
+                ),
+                citations=citations,
+                model=self.model,
+                provider="openai_compatible",
+            )
+
+        choice = data.get("choices", [{}])[0]
+        message = choice.get("message", {})
+        answer = message.get("content", "").strip()
+        usage = data.get("usage", {})
+        return GenerationResult(
+            answer=answer,
+            citations=citations,
+            prompt_tokens=usage.get("prompt_tokens"),
+            completion_tokens=usage.get("completion_tokens"),
+            total_tokens=usage.get("total_tokens"),
+            model=data.get("model", self.model),
+            provider="openai_compatible",
+        )
+
+
+__all__ = ["GroundedGenerator", "GenerationResult", "_build_prompt"]

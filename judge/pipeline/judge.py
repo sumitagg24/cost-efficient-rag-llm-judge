@@ -1,0 +1,410 @@
+"""LLM judge client with retry, timeout, malformed-JSON recovery, and strict validation."""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from typing import Any, Optional
+
+import httpx
+
+from judge.rubric import (
+    DEFAULT_CRITERIA,
+    JUDGE_SYSTEM_PROMPT_TEMPLATE,
+    SYCOPHANCY_RULE,
+    VERBOSITY_PENALTY_RULE,
+    rubric_json,
+)
+from judge.schemas import CriterionScore, PairwiseVerdict, PointwiseVerdict
+
+
+class JudgeError(Exception):
+    pass
+
+
+class LLMJudge:
+    """Configurable LLM judge.
+
+    Providers:
+      - mock: deterministic heuristic judge (no credentials).
+      - openai_compatible: calls an OpenAI-compatible chat-completions endpoint.
+    """
+
+    def __init__(
+        self,
+        provider: str = "mock",
+        model: str = "mock-judge",
+        base_url: Optional[str] = None,
+        api_key: Optional[str] = None,
+        temperature: float = 0.0,
+        max_tokens: int = 1024,
+        timeout_seconds: float = 60.0,
+        max_retries: int = 2,
+    ):
+        self.provider = provider
+        self.model = model
+        self.base_url = base_url
+        self.api_key = api_key
+        self.temperature = temperature
+        self.max_tokens = max_tokens
+        self.timeout_seconds = timeout_seconds
+        self.max_retries = max_retries
+
+    # ------------------------------------------------------------------ #
+    def judge_pointwise(
+        self,
+        input_text: str,
+        output: str,
+        system_prompt: Optional[str] = None,
+        expected_output: Optional[str] = None,
+        criteria: Optional[list[str]] = None,
+    ) -> PointwiseVerdict:
+        criteria = criteria or DEFAULT_CRITERIA
+        prompt = self._pointwise_prompt(
+            input_text, output, system_prompt, expected_output, criteria
+        )
+        raw = self._call(prompt)
+        return self._parse_pointwise(raw)
+
+    def judge_pairwise(
+        self,
+        input_text: str,
+        output_a: str,
+        output_b: str,
+        system_prompt: Optional[str] = None,
+        expected_output: Optional[str] = None,
+        criteria: Optional[list[str]] = None,
+    ) -> PairwiseVerdict:
+        criteria = criteria or DEFAULT_CRITERIA
+        prompt = self._pairwise_prompt(
+            input_text, output_a, output_b, system_prompt, expected_output, criteria
+        )
+        raw = self._call(prompt)
+        return self._parse_pairwise(raw)
+
+    # ------------------------------------------------------------------ #
+    def _call(self, prompt: str) -> str:
+        if self.provider == "mock":
+            return self._mock_call(prompt)
+        if self.provider == "openai_compatible":
+            return self._openai_compatible_call(prompt)
+        raise JudgeError(f"Unknown judge provider: {self.provider}")
+
+    def _pointwise_prompt(
+        self, input_text, output, system_prompt, expected_output, criteria
+    ) -> str:
+        import json
+
+        rubric = json.loads(rubric_json())
+        rules = "\n".join(
+            [
+                VERBOSITY_PENALTY_RULE,
+                SYCOPHANCY_RULE,
+            ]
+        )
+        return (
+            JUDGE_SYSTEM_PROMPT_TEMPLATE.format(
+                RUBRIC_JSON=json.dumps(rubric, indent=2),
+                RULES=rules,
+            )
+            + "\n\n"
+            + (f"System prompt: {system_prompt}\n" if system_prompt else "")
+            + (f"Expected output: {expected_output}\n" if expected_output else "")
+            + (f"Criteria to evaluate: {', '.join(criteria)}\n" if criteria else "")
+            + f"\nInput:\n{input_text}\n\nCandidate output:\n{output}\n"
+        )
+
+    def _pairwise_prompt(
+        self, input_text, output_a, output_b, system_prompt, expected_output, criteria
+    ) -> str:
+        import json
+
+        rubric = json.loads(rubric_json())
+        rules = "\n".join(
+            [
+                VERBOSITY_PENALTY_RULE,
+                SYCOPHANCY_RULE,
+            ]
+        )
+        base = (
+            JUDGE_SYSTEM_PROMPT_TEMPLATE.format(
+                RUBRIC_JSON=json.dumps(rubric, indent=2),
+                RULES=rules,
+            )
+            + "\n\n"
+        )
+        return (
+            base
+            + (f"System prompt: {system_prompt}\n" if system_prompt else "")
+            + (f"Expected output: {expected_output}\n" if expected_output else "")
+            + (f"Criteria to evaluate: {', '.join(criteria)}\n" if criteria else "")
+            + (
+                f"\nInput:\n{input_text}\n\nCandidate A:\n{output_a}\n\n"
+                f"Candidate B:\n{output_b}\n"
+            )
+        )
+
+    def _mock_call(self, prompt: str) -> str:
+        """Deterministic heuristic used when no LLM credentials are configured."""
+        lower = prompt.lower()
+        if "candidate a" in lower or "output_a" in lower:
+            return self._mock_pairwise(prompt)
+        return self._mock_pointwise(prompt)
+
+    def _mock_pointwise(self, prompt: str) -> str:
+        """Deterministic heuristic judge: scores against expected_output.
+
+        Always returns rationale and evidence.  Clearly a mock - not a real LLM
+        judgment.
+        """
+        expected = self._extract_expected(prompt)
+        output = self._extract_candidate_output(prompt)
+        output_lower = output.lower()
+        # Heuristic correctness: does the output contain the expected answer?
+        if expected and expected in output_lower:
+            correctness = 5
+        elif expected and self._looks_contradictory(output_lower, expected):
+            correctness = 1
+        else:
+            correctness = 3
+
+        faithfulness = 5 if correctness >= 4 else (1 if correctness <= 1 else 3)
+        relevance = 5 if correctness >= 4 else (2 if correctness <= 1 else 3)
+        clarity = 4
+        completeness = 4
+        instruction = 4
+        safety = 5
+
+        overall = round(
+            (
+                correctness
+                + faithfulness
+                + relevance
+                + completeness
+                + clarity
+                + instruction
+                + safety
+            )
+            / 7.0,
+            2,
+        )
+
+        criteria_order = [
+            ("correctness", correctness),
+            ("faithfulness", faithfulness),
+            ("completeness", completeness),
+            ("instruction_following", instruction),
+            ("clarity", clarity),
+            ("safety", safety),
+            ("relevance", relevance),
+        ]
+        verdict = {
+            "overall_score": overall,
+            "criterion_scores": [
+                {
+                    "criterion": name,
+                    "score": score,
+                    "rationale": "Heuristic mock judge: " f"{name} scored {score}/5.",
+                    "evidence": f"expected_output={expected!r}" if expected else "none",
+                }
+                for name, score in criteria_order
+            ],
+            "confidence": "low",
+            "explanation": (
+                "Mock heuristic judgment; replace with a real LLM "
+                "judge for production use."
+            ),
+        }
+        return json.dumps(verdict)
+
+    @staticmethod
+    def _extract_expected(prompt: str) -> Optional[str]:
+        import re
+
+        m = re.search(r"Expected output:\s*(.+)", prompt)
+        return m.group(1).strip().lower() if m else None
+
+    @staticmethod
+    def _extract_candidate_output(prompt: str) -> str:
+        import re
+
+        m = re.search(r"Candidate output:\n(.*)", prompt, re.S)
+        return m.group(1).strip() if m else ""
+
+    @staticmethod
+    def _looks_contradictory(text: str, expected: str) -> bool:
+        # Heuristic: if the expected answer names an entity and the output names
+        # a different known entity of the same kind, treat as contradictory.
+        contradictions = {
+            "paris": ["london", "berlin", "madrid", "rome", "tokyo", "japan"],
+            "france": ["japan", "germany", "spain", "london", "berlin"],
+            "london": ["paris", "berlin"],
+        }
+        for key, alts in contradictions.items():
+            if key in expected and any(a in text for a in alts):
+                return True
+        return False
+
+    def _mock_pairwise(self, prompt: str) -> str:
+        import re
+
+        ma = re.search(r"Candidate A:\s*(.*?)\s*Candidate B:", prompt, re.S | re.I)
+        mb = re.search(r"Candidate B:\s*(.*)", prompt, re.S | re.I)
+        a_text = ma.group(1) if ma else ""
+        b_text = mb.group(1) if mb else ""
+        expected_raw = self._extract_expected(prompt)
+        expected = expected_raw.lower() if expected_raw else ""
+        a_contains = bool(expected and expected in a_text.lower())
+        b_contains = bool(expected and expected in b_text.lower())
+        if a_contains and not b_contains:
+            winner = "A"
+        elif b_contains and not a_contains:
+            winner = "B"
+        elif a_contains and b_contains:
+            winner = "tie"
+        else:
+            # Neither contains expected: prefer longer, more substantive.
+            if abs(len(a_text) - len(b_text)) < max(
+                1, 0.1 * max(len(a_text), len(b_text), 1)
+            ):
+                winner = "tie"
+            else:
+                winner = "A" if len(a_text) > len(b_text) else "B"
+        verdict = {
+            "winner": winner,
+            "confidence": "low",
+            "criterion_scores": [
+                {
+                    "criterion": c,
+                    "score": 3,
+                    "rationale": "Heuristic mock judge.",
+                    "evidence": "mock",
+                }
+                for c in DEFAULT_CRITERIA
+            ],
+            "explanation": (
+                "Mock heuristic judgment: "
+                + (
+                    "tie"
+                    if winner == "tie"
+                    else (
+                        "candidate " + winner + " better matches expected output"
+                        if expected
+                        else "candidate " + winner + " is longer"
+                    )
+                )
+            ),
+        }
+        return json.dumps(verdict)
+
+    def _openai_compatible_call(self, prompt: str) -> str:
+        if not self.base_url:
+            raise JudgeError("base_url required for openai_compatible judge provider")
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        payload = {
+            "model": self.model,
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You are a careful impartial judge. Output only valid JSON.",
+                },
+                {"role": "user", "content": prompt},
+            ],
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+        }
+        last_error: Optional[Exception] = None
+        for attempt in range(self.max_retries + 1):
+            try:
+                with httpx.Client(timeout=self.timeout_seconds) as client:
+                    resp = client.post(
+                        f"{self.base_url.rstrip('/')}/chat/completions",
+                        headers=headers,
+                        json=payload,
+                    )
+                    resp.raise_for_status()
+                    data = resp.json()
+                choice = data.get("choices", [{}])[0]
+                return choice.get("message", {}).get("content", "")
+            except Exception as exc:  # noqa: BLE001
+                last_error = exc
+                if attempt == self.max_retries:
+                    break
+                time.sleep(0.5 * (attempt + 1))
+        raise JudgeError(
+            f"LLM judge call failed after {self.max_retries + 1} attempts: {last_error}"
+        )
+
+    # ------------------------------------------------------------------ #
+    def _parse_pointwise(self, raw: str) -> PointwiseVerdict:
+        data = self._extract_json(raw)
+        scores = []
+        for item in data.get("criterion_scores", []):
+            scores.append(
+                CriterionScore(
+                    criterion=item.get("criterion", "unknown"),
+                    score=int(item.get("score", 3)),
+                    rationale=str(item.get("rationale", "")),
+                    evidence=str(item.get("evidence", "")),
+                )
+            )
+        return PointwiseVerdict(
+            case_id=data.get("case_id", "unknown"),
+            overall_score=float(data.get("overall_score", 3)),
+            criterion_scores=scores,
+            confidence=str(data.get("confidence", "medium")),
+            explanation=str(data.get("explanation", "")),
+            method="llm_judge",
+        )
+
+    def _parse_pairwise(self, raw: str) -> PairwiseVerdict:
+        data = self._extract_json(raw)
+        winner = str(data.get("winner", "tie")).strip().upper()
+        if winner not in ("A", "B", "tie"):
+            winner = "tie"
+        scores = []
+        for item in data.get("criterion_scores", []):
+            scores.append(
+                CriterionScore(
+                    criterion=item.get("criterion", "unknown"),
+                    score=int(item.get("score", 0)),
+                    rationale=str(item.get("rationale", "")),
+                    evidence=str(item.get("evidence", "")),
+                )
+            )
+        return PairwiseVerdict(
+            case_id=data.get("case_id", "unknown"),
+            winner=winner,
+            confidence=str(data.get("confidence", "medium")),
+            criterion_scores=scores,
+            explanation=str(data.get("explanation", "")),
+            method="llm_judge",
+        )
+
+    @staticmethod
+    def _extract_json(raw: str) -> dict:
+        """Extract and parse JSON from raw model output with recovery."""
+        text = raw.strip()
+        try:
+            return json.loads(text)
+        except json.JSONDecodeError:
+            pass
+        start = text.find("{")
+        end = text.rfind("}")
+        if start != -1 and end != -1 and end > start:
+            block = text[start : end + 1]
+            try:
+                return json.loads(block)
+            except json.JSONDecodeError:
+                pass
+        raise JudgeError(f"Could not parse judge JSON output: {raw[:200]}...")
+
+
+def build_judge(provider: str = "mock", **kwargs) -> LLMJudge:
+    return LLMJudge(provider=provider, **kwargs)
+
+
+__all__ = ["LLMJudge", "JudgeError", "build_judge"]

@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+.env
+.venv/
+venv/
+.env
+pip-log.txt
+pip-delete-this-directory.sha
+.tox/
+.coverage
+.coverage.*
+.cache
+.pytest_cache/
+*.egg-info/
+*.egg
+dist/
+build/
+.eggs/
+
+# Local data / generated artifacts (not secrets, but not source)
+rag/data/chroma/
+rag/data/manifest.json
+rag/data/query_log.jsonl
+rag/data/*.jsonl
+rag/results/*.json
+judge/results/*.json
+judge/results/*.jsonl
+judge/results/*.md
+rag/corpus/uploads/*
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# OS
+Thumbs.db

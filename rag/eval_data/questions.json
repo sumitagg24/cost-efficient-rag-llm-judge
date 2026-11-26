@@ -1,0 +1,206 @@
+{
+  "description": "Manually curated RAG evaluation dataset. Relevance labels connect each question to the document(s) and a short snippet that appears in the relevant chunk(s). Labels were written by hand against the sample corpus and are NOT derived from model-generated retrieval results.",
+  "version": "1.0",
+  "questions": [
+    {
+      "id": "q01",
+      "question": "How many days of paid annual leave do Acme employees receive per year?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "employee_handbook.md", "snippet": "20 days of paid annual leave"}
+      ],
+      "expected_answer": "20 days",
+      "notes": "Direct fact in the leave policy section."
+    },
+    {
+      "id": "q02",
+      "question": "When is a medical certificate required for sick leave?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "employee_handbook.md", "snippet": "medical certificate is required for absences longer than three consecutive days"}
+      ],
+      "expected_answer": "For absences longer than three consecutive days.",
+      "notes": "Direct fact."
+    },
+    {
+      "id": "q03",
+      "question": "How many days per week may eligible employees work remotely?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "employee_handbook.md", "snippet": "work remotely up to 3 days per week"}
+      ],
+      "expected_answer": "Up to 3 days per week.",
+      "notes": "Direct fact."
+    },
+    {
+      "id": "q04",
+      "question": "What is the monthly expense submission limit that does not require pre-approval?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "employee_handbook.md", "snippet": "Expenses up to $500 per month can be submitted without pre-approval"},
+        {"document_name": "faq.html", "snippet": "Business expenses up to $500 per month can be submitted without pre-approval"}
+      ],
+      "expected_answer": "$500 per month.",
+      "notes": "Same fact appears in two documents (cross-document corroboration)."
+    },
+    {
+      "id": "q05",
+      "question": "Which Acme plan includes SSO and advanced analytics?",
+      "category": "multi_chunk",
+      "relevant": [
+        {"document_name": "pricing.md", "snippet": "Professional: $79 per user per month"},
+        {"document_name": "product_overview.pdf", "snippet": "The Professional tier includes SSO and advanced analytics"}
+      ],
+      "expected_answer": "The Professional tier ($79/user/month).",
+      "notes": "Requires combining pricing.md and product_overview.pdf."
+    },
+    {
+      "id": "q06",
+      "question": "What storage does the Enterprise plan include?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "pricing.md", "snippet": "Enterprise: $199 per user per month. Unlimited users, 1 TB storage"}
+      ],
+      "expected_answer": "1 TB storage.",
+      "notes": "Direct fact."
+    },
+    {
+      "id": "q07",
+      "question": "How soon must a security incident be reported after discovery?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "security_policy.html", "snippet": "reported to security@acme.example within one hour of discovery"}
+      ],
+      "expected_answer": "Within one hour of discovery.",
+      "notes": "Direct fact."
+    },
+    {
+      "id": "q08",
+      "question": "What is required to access Confidential data?",
+      "category": "multi_chunk",
+      "relevant": [
+        {"document_name": "security_policy.html", "snippet": "Access to Confidential data requires multi-factor authentication and manager approval"}
+      ],
+      "expected_answer": "Multi-factor authentication and manager approval.",
+      "notes": "Direct fact from security policy."
+    },
+    {
+      "id": "q09",
+      "question": "Does the Starter plan include 24/7 phone support?",
+      "category": "careful_grounding",
+      "relevant": [
+        {"document_name": "pricing.md", "snippet": "Starter: $29 per user per month. Includes up to 5 users, 10 GB storage, email support and basic analytics."},
+        {"document_name": "pricing.md", "snippet": "Enterprise: ... 24/7 phone support ..."}
+      ],
+      "expected_answer": "No. 24/7 phone support is included in the Enterprise plan, not Starter.",
+      "notes": "Requires comparing tiers; Starter only has email support."
+    },
+    {
+      "id": "q10",
+      "question": "Is there a discount for annual billing?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "pricing.md", "snippet": "Annual billing receives a 15% discount compared to monthly billing."}
+      ],
+      "expected_answer": "Yes, 15% discount.",
+      "notes": "Direct fact."
+    },
+    {
+      "id": "q11",
+      "question": "Can unused annual leave be carried over to the next year?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "employee_handbook.md", "snippet": "Unused leave may be carried over, up to a maximum of 5 days into the next year."}
+      ],
+      "expected_answer": "Yes, up to 5 days.",
+      "notes": "Direct fact with a limit."
+    },
+    {
+      "id": "q12",
+      "question": "What are the core hours remote employees must be available during?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "employee_handbook.md", "snippet": "available during core hours (10:00-15:00)"}
+      ],
+      "expected_answer": "10:00-15:00.",
+      "notes": "Direct fact."
+    },
+    {
+      "id": "q13",
+      "question": "What is the SOC compliance certification of Acme Insights?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "product_overview.pdf", "snippet": "SOC 2 Type II certified"}
+      ],
+      "expected_answer": "SOC 2 Type II.",
+      "notes": "Direct fact from product overview."
+    },
+    {
+      "id": "q14",
+      "question": "Which plan includes a dedicated account manager?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "pricing.md", "snippet": "Enterprise: $199 per user per month. Unlimited users, 1 TB storage, 24/7 phone support, custom analytics, dedicated account manager and SLA."}
+      ],
+      "expected_answer": "The Enterprise plan.",
+      "notes": "Direct fact."
+    },
+    {
+      "id": "q15",
+      "question": "What is the non-profit discount on Acme plans?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "pricing.md", "snippet": "Non-profit organisations receive a 20% discount on all tiers."}
+      ],
+      "expected_answer": "20% discount.",
+      "notes": "Direct fact."
+    },
+    {
+      "id": "q16",
+      "question": "How many data connectors does Acme Insights support?",
+      "category": "straightforward_factual",
+      "relevant": [
+        {"document_name": "product_overview.pdf", "snippet": "Over 100 pre-built data connectors"}
+      ],
+      "expected_answer": "Over 100.",
+      "notes": "Direct fact."
+    },
+    {
+      "id": "q17",
+      "question": "What is Acme's policy on pet insurance?",
+      "category": "no_answer",
+      "relevant": [],
+      "expected_answer": "Not mentioned in the corpus.",
+      "notes": "No answer in the corpus; model should say so."
+    },
+    {
+      "id": "q18",
+      "question": "Does Acme offer a free trial of Acme Insights?",
+      "category": "no_answer",
+      "relevant": [],
+      "expected_answer": "Not mentioned in the corpus.",
+      "notes": "No answer in the corpus."
+    },
+    {
+      "id": "q19",
+      "question": "Describe the full incident response process including severity levels.",
+      "category": "careful_grounding",
+      "relevant": [
+        {"document_name": "security_policy.html", "snippet": "Security incidents must be reported to security@acme.example within one hour of discovery. The incident response team will triage within four hours."}
+      ],
+      "expected_answer": "Report within one hour; triage within four hours. Severity levels are not described.",
+      "notes": "Corpus only covers reporting and triage timing; no severity levels."
+    },
+    {
+      "id": "q20",
+      "question": "What are the leave carry-over and remote work limits combined?",
+      "category": "cross_document",
+      "relevant": [
+        {"document_name": "employee_handbook.md", "snippet": "Unused leave may be carried over, up to a maximum of 5 days into the next year."},
+        {"document_name": "employee_handbook.md", "snippet": "work remotely up to 3 days per week"}
+      ],
+      "expected_answer": "Up to 5 carry-over leave days and up to 3 remote days per week.",
+      "notes": "Two facts from the same document."
+    }
+  ]
+}
