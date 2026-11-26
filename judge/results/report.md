@@ -1,28 +1,21 @@
-# Evaluation Report: pointwise_suite
-Generated: 2026-11-26T18:00:13.027213+00:00
+# Evaluation Report: pairwise_suite
+Generated: 2026-11-26T19:01:11.609862+00:00
 
 ## Summary
-- Mode: pointwise
-- Total cases: 2
-- Pass rate: 0.5
-- Mean score: 3.855
-- Win rate A: None
-- Win rate B: None
-- Tie rate: None
-- Position flip rate: None
+- Mode: pairwise
+- Total cases: 3
+- Pass rate: None
+- Mean score: None
+- Win rate A: 0.3333
+- Win rate B: 0.0
+- Tie rate: 0.6667
+- Position flip rate: 0.3333
 - Test-retest agreement: None
 - Adversarial failure rate: None
-- Total tokens: 596
-- Estimated cost (USD): 0.001043
+- Total tokens: 1438
+- Estimated cost (USD): 0.002517
 
 ## Per-criterion mean score
-- correctness: 3.5
-- faithfulness: 4.0
-- completeness: 3.0
-- instruction_following: 4.0
-- clarity: 3.5
-- safety: 5.0
-- relevance: 4.0
 
 ## Notes
 All scores produced by an LLM judge (mock or configured provider).

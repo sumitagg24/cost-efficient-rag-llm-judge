@@ -22,7 +22,7 @@
       "ndcg": 1.0,
       "context_precision": 0.2
     },
-    "retrieval_latency_ms": 348.094
+    "retrieval_latency_ms": 31.15
   },
   {
     "question_id": "q02",
@@ -45,7 +45,7 @@
       "ndcg": 0.0,
       "context_precision": 0.0
     },
-    "retrieval_latency_ms": 33.672
+    "retrieval_latency_ms": 29.225
   },
   {
     "question_id": "q03",
@@ -70,7 +70,7 @@
       "ndcg": 1.0,
       "context_precision": 0.2
     },
-    "retrieval_latency_ms": 32.849
+    "retrieval_latency_ms": 27.282
   },
   {
     "question_id": "q04",
@@ -95,7 +95,7 @@
       "ndcg": 0.5,
       "context_precision": 0.2
     },
-    "retrieval_latency_ms": 33.97
+    "retrieval_latency_ms": 26.066
   },
   {
     "question_id": "q05",
@@ -121,7 +121,7 @@
       "ndcg": 0.6934,
       "context_precision": 0.4
     },
-    "retrieval_latency_ms": 32.203
+    "retrieval_latency_ms": 27.408
   },
   {
     "question_id": "q06",
@@ -146,7 +146,7 @@
       "ndcg": 1.0,
       "context_precision": 0.2
     },
-    "retrieval_latency_ms": 29.543
+    "retrieval_latency_ms": 26.624
   },
   {
     "question_id": "q07",
@@ -169,7 +169,7 @@
       "ndcg": 0.0,
       "context_precision": 0.0
     },
-    "retrieval_latency_ms": 29.394
+    "retrieval_latency_ms": 25.059
   },
   {
     "question_id": "q08",
@@ -192,7 +192,7 @@
       "ndcg": 0.0,
       "context_precision": 0.0
     },
-    "retrieval_latency_ms": 29.832
+    "retrieval_latency_ms": 24.978
   },
   {
     "question_id": "q09",
@@ -215,7 +215,7 @@
       "ndcg": 0.0,
       "context_precision": 0.0
     },
-    "retrieval_latency_ms": 27.929
+    "retrieval_latency_ms": 26.164
   },
   {
     "question_id": "q10",
@@ -238,7 +238,7 @@
       "ndcg": 0.0,
       "context_precision": 0.0
     },
-    "retrieval_latency_ms": 25.414
+    "retrieval_latency_ms": 25.501
   },
   {
     "question_id": "q11",
@@ -261,7 +261,7 @@
       "ndcg": 0.0,
       "context_precision": 0.0
     },
-    "retrieval_latency_ms": 29.675
+    "retrieval_latency_ms": 28.291
   },
   {
     "question_id": "q12",
@@ -286,7 +286,7 @@
       "ndcg": 1.0,
       "context_precision": 0.2
     },
-    "retrieval_latency_ms": 28.271
+    "retrieval_latency_ms": 25.041
   },
   {
     "question_id": "q13",
@@ -312,7 +312,7 @@
       "ndcg": 1.0,
       "context_precision": 0.4
     },
-    "retrieval_latency_ms": 29.372
+    "retrieval_latency_ms": 27.641
   },
   {
     "question_id": "q14",
@@ -335,7 +335,7 @@
       "ndcg": 0.0,
       "context_precision": 0.0
     },
-    "retrieval_latency_ms": 25.041
+    "retrieval_latency_ms": 29.172
   },
   {
     "question_id": "q15",
@@ -360,7 +360,7 @@
       "ndcg": 1.0,
       "context_precision": 0.2
     },
-    "retrieval_latency_ms": 27.979
+    "retrieval_latency_ms": 25.702
   },
   {
     "question_id": "q16",
@@ -385,7 +385,7 @@
       "ndcg": 1.0,
       "context_precision": 0.2
     },
-    "retrieval_latency_ms": 27.539
+    "retrieval_latency_ms": 25.468
   },
   {
     "question_id": "q17",
@@ -408,7 +408,7 @@
       "ndcg": 0.0,
       "context_precision": 0.0
     },
-    "retrieval_latency_ms": 31.06
+    "retrieval_latency_ms": 29.526
   },
   {
     "question_id": "q18",
@@ -431,7 +431,7 @@
       "ndcg": 0.0,
       "context_precision": 0.0
     },
-    "retrieval_latency_ms": 29.007
+    "retrieval_latency_ms": 25.748
   },
   {
     "question_id": "q19",
@@ -444,7 +444,7 @@
       "chunk_doc_product_overview_pdf_1_8d3a6da24687",
       "chunk_doc_security_policy_html_0_4ea7bfec5c2a",
       "chunk_doc_product_overview_pdf_0_fb2b1b9c6001",
-      "chunk_doc_test_md_345a5134b7baaa44_0_345a5134b7ba"
+      "chunk_doc_employee_handbook_md_0_9e715c0e591c"
     ],
     "relevant_ids": [],
     "metrics": {
@@ -454,7 +454,7 @@
       "ndcg": 0.0,
       "context_precision": 0.0
     },
-    "retrieval_latency_ms": 32.231
+    "retrieval_latency_ms": 24.168
   },
   {
     "question_id": "q20",
@@ -479,6 +479,6 @@
       "ndcg": 1.0,
       "context_precision": 0.2
     },
-    "retrieval_latency_ms": 30.094
+    "retrieval_latency_ms": 29.408
   }
 ]

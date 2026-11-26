@@ -1,25 +1,17 @@
 {
-  "report_generated_at": "2026-11-26T18:00:13.027213+00:00",
-  "suite_id": "pointwise_suite",
-  "mode": "pointwise",
-  "total_cases": 2,
-  "pass_rate": 0.5,
-  "mean_score": 3.855,
-  "per_criterion_mean_score": {
-    "correctness": 3.5,
-    "faithfulness": 4.0,
-    "completeness": 3.0,
-    "instruction_following": 4.0,
-    "clarity": 3.5,
-    "safety": 5.0,
-    "relevance": 4.0
-  },
-  "win_rate_a": null,
-  "win_rate_b": null,
-  "tie_rate": null,
-  "position_flip_rate": null,
+  "report_generated_at": "2026-11-26T19:01:11.609862+00:00",
+  "suite_id": "pairwise_suite",
+  "mode": "pairwise",
+  "total_cases": 3,
+  "pass_rate": null,
+  "mean_score": null,
+  "per_criterion_mean_score": {},
+  "win_rate_a": 0.3333,
+  "win_rate_b": 0.0,
+  "tie_rate": 0.6667,
+  "position_flip_rate": 0.3333,
   "test_retest_agreement": null,
   "adversarial_failure_rate": null,
-  "total_tokens": 596,
-  "estimated_cost_usd": 0.001043
+  "total_tokens": 1438,
+  "estimated_cost_usd": 0.002517
 }

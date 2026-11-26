@@ -166,7 +166,7 @@ Two mandatory rules are injected into every judge prompt: a verbosity penalty (d
 ## Auditability and Cost
 
 ### Audit log
-- File: `judge/results/audit.jsonl` (36 records).
+- File: `judge/results/audit.jsonl` (8 records).
 - Each record: timestamp, case_id, type (pointwise/pairwise), full judge prompt, parsed verdict, model id, latency_ms, prompt_tokens, completion_tokens, errors.
 - Credentials are **never** logged.
 

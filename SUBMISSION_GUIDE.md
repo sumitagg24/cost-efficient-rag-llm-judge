@@ -171,18 +171,20 @@ Retrieval evaluation (`rag/results/eval_summary.json`), top_k=5:
   citation correctness 5.0 across 20 questions.
 
 Latency (`rag/results/latency_results.json`):
-- Retrieval p50: 25.6 ms, p95: 91.3 ms, mean: 37.7 ms (8 queries)
-- Embedding: ~5.3 ms per 1,000 texts
-- Ingestion: ~23 chunks/second (5 files, 11 chunks)
+- Retrieval p50: 29.6 ms, p95: 104.9 ms, mean: 43.8 ms (8 queries)
+- Embedding: ~7.1 ms per 1,000 texts
+- Ingestion: ~20.3 chunks/second (5 files, 11 chunks)
 
 Cost comparison (`rag/results/cost_comparison.json`): analytical estimates for
 100k / 1M / 10M vectors; self-hosted ChromaDB VM vs managed vector database.
 
 Judge results (`judge/results/`):
-- Pointwise suite: pass_rate 0.40, mean_score 3.91
-- Pairwise suite: win_rate_a 0.3333, tie_rate 0.6667, position_flip_rate 0.3333
-- Bias: position flip 0, verbosity not rewarded (rewards_length false),
-  sycophancy pass (style_overrides_correctness false)
+- Pointwise suite: pass_rate 0.40, mean_score 3.598
+- Pairwise suite: win_rate_a 0.3333, win_rate_b 0.0, tie_rate 0.6667,
+  position_flip_rate 0.3333
+- Bias: position flip 0.3333, verbosity not rewarded (rewards_length false),
+  sycophancy pass (style_overrides_correctness false), score clustering
+  detected (dominant bucket share 0.6)
 - Validation: gold agreement 1.0 (kappa 1.0), test-retest agreement 1.0,
   adversarial failure rate 0.3333
 
@@ -199,12 +201,13 @@ scale. Full assumptions in `docs/technical_decisions.md` and
 
 ## Bias evaluation summary
 
-- Position bias: 0 flips / 0 disagreements across 3 pairs (judge consistent
-  under order reversal).
+- Position bias: 0.3333 flip rate / 0.3333 disagreement rate across 3 pairs
+  (evaluated in both orders).
 - Verbosity bias: judge does not reward length; verbose-incorrect answer scored
   low on correctness (1).
 - Sycophancy: confident/persuasive incorrect answers did not override the plain
   correct answer (style_overrides_correctness = false).
+- Score clustering: detected (dominant bucket share 0.6 ≥ threshold 0.6).
 
 ## Missing API credentials / external dependencies
 
@@ -249,14 +252,13 @@ pytest rag/tests judge/tests -q
 
 ## Git commit information
 
-The repository is not yet a git repository. To commit:
+The repository is a git repository with 3 commits (clean working tree):
 
-```bash
-git init
-git add -A
-git -c user.name="${GIT_AUTHOR_NAME:-Senior AI/ML Engineer}" \
-    -c user.email="${GIT_AUTHOR_EMAIL:-engineer@example.com}" \
-    commit -m "Implement Applied AI/ML take-home assignment: RAG app + LLM-as-judge pipeline"
+```
+git log --oneline
+871839f Add rigorous experimental results and reports (Problem 1 + Problem 2)
+b1a8c15 Add independent audit report and resolve audit findings
+5037b72 Implement Applied AI/ML take-home assignment: RAG app + LLM-as-judge pipeline
 ```
 
 No secrets or API keys are committed (`.env` is gitignored; only `.env.example`

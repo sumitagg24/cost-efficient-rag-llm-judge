@@ -96,14 +96,14 @@
 ### Results (8 queries, top_k=5)
 | Metric | Result | Sample size |
 |---|---|---|
-| Retrieval p50 latency | 32.195 ms | 8 |
-| Retrieval p95 latency | 112.05 ms | 8 |
-| Retrieval mean latency | 48.041 ms | 8 |
-| Embedding time | 5.327 ms per 1,000 texts | 50 texts |
-| Ingestion throughput | 27.06 chunks/sec | 5 files / 11 chunks |
+| Retrieval p50 latency | 29.551 ms | 8 |
+| Retrieval p95 latency | 104.938 ms | 8 |
+| Retrieval mean latency | 43.809 ms | 8 |
+| Embedding time | 7.12 ms per 1,000 texts | 50 texts |
+| Ingestion throughput | 20.3 chunks/sec | 5 files / 11 chunks |
 
 ### Per-query retrieval latencies (ms)
-149.895, 32.190, 41.768, 37.201, 32.200, 31.508, 29.359, 30.211
+143.202, 27.210, 33.876, 28.158, 30.749, 29.501, 29.602, 28.173
 
 ### Limitations
 - Measured on a single local machine; network/LLM generation latency not included (mock provider is near-instant).

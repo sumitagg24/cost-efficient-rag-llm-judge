@@ -176,5 +176,10 @@ latency ms, and errors. Credentials are never logged.
   judgments.
 - Gold labels are manually curated by the engineer, not independent human
   raters (documented as such).
-- Score clustering is not separately measured with the mock (all scores derive
-  from the same heuristic); a real LLM judge would be needed for that analysis.
+- Score clustering IS measured (`judge/bias/score_clustering.py`, 5 calibration
+  anchors); the mock's clustering reflects the mock's calibration, not a real
+  LLM judge's — a real judge would be needed for that analysis.
+- Mock judge is perfectly deterministic, so test-retest agreement is trivially
+  1.0 (a real LLM judge would show variance).
+- Adversarial probe: the mock under-scores a plain-correct answer (3.14 < pass
+  threshold 4) — an honest mock limitation revealed by the probe.

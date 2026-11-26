@@ -191,9 +191,9 @@ Key measured results (mock/LLM provider offline):
   Context Precision: 0.12
 
 **Latency** (8 queries, ChromaDB local):
-- Retrieval p50: 25.6 ms, p95: 91.3 ms, mean: 37.7 ms
-- Embedding: ~5.3 ms per 1,000 texts
-- Ingestion: ~23 chunks/second
+- Retrieval p50: 29.6 ms, p95: 104.9 ms, mean: 43.8 ms
+- Embedding: ~7.1 ms per 1,000 texts
+- Ingestion: ~20.3 chunks/second
 
 **Cost comparison** (analytical estimates, 384-dim float32):
 Self-hosted ChromaDB on a 4 vCPU / 16 GB VM vs a managed vector database — see
@@ -203,6 +203,12 @@ Self-hosted ChromaDB on a 4 vCPU / 16 GB VM vs a managed vector database — see
 - Gold-label agreement: 1.0, Cohen's kappa: 1.0
 - Test-retest agreement: 1.0, disagreement rate: 0.0
 - Adversarial failure rate: 0.3333
+
+**Bias experiments** (mock judge):
+- Position flip rate: 0.3333, disagreement rate: 0.3333
+- Verbosity bias: not rewarded (rewards_length = false)
+- Sycophancy: style does not override correctness (pass = true)
+- Score clustering: detected (dominant bucket share 0.6)
 
 See the individual `README.md` files and `docs/` for full results and
 methodology.
