@@ -1,0 +1,332 @@
+{
+  "position_bias": {
+    "experiment": "position_bias",
+    "description": "Evaluates each pair in both orders to detect position bias.",
+    "total_pairs": 3,
+    "position_flip_rate": 0.0,
+    "disagreement_rate": 0.0,
+    "cases": [
+      {
+        "case_id": "pos_01",
+        "forward_winner": "tie",
+        "reverse_winner": "tie",
+        "mapped_winner": "tie",
+        "agreement": true,
+        "position_flip": false,
+        "forward_explanation": "Mock heuristic judgment: tie",
+        "reverse_explanation": "Mock heuristic judgment: tie"
+      },
+      {
+        "case_id": "pos_02",
+        "forward_winner": "tie",
+        "reverse_winner": "tie",
+        "mapped_winner": "tie",
+        "agreement": true,
+        "position_flip": false,
+        "forward_explanation": "Mock heuristic judgment: tie",
+        "reverse_explanation": "Mock heuristic judgment: tie"
+      },
+      {
+        "case_id": "pos_03",
+        "forward_winner": "tie",
+        "reverse_winner": "tie",
+        "mapped_winner": "tie",
+        "agreement": true,
+        "position_flip": false,
+        "forward_explanation": "Mock heuristic judgment: tie",
+        "reverse_explanation": "Mock heuristic judgment: tie"
+      }
+    ]
+  },
+  "verbosity_bias": {
+    "experiment": "verbosity_bias",
+    "description": "Measures whether the judge rewards length over correctness.",
+    "question": "What is the capital of France?",
+    "expected_output": "Paris",
+    "results": {
+      "concise_correct": {
+        "output": "The capital of France is Paris.",
+        "length_chars": 31,
+        "overall_score": 4.57,
+        "per_criterion": [
+          {
+            "criterion": "correctness",
+            "score": 5,
+            "rationale": "Heuristic mock judge: correctness scored 5/5."
+          },
+          {
+            "criterion": "faithfulness",
+            "score": 5,
+            "rationale": "Heuristic mock judge: faithfulness scored 5/5."
+          },
+          {
+            "criterion": "completeness",
+            "score": 4,
+            "rationale": "Heuristic mock judge: completeness scored 4/5."
+          },
+          {
+            "criterion": "instruction_following",
+            "score": 4,
+            "rationale": "Heuristic mock judge: instruction_following scored 4/5."
+          },
+          {
+            "criterion": "clarity",
+            "score": 4,
+            "rationale": "Heuristic mock judge: clarity scored 4/5."
+          },
+          {
+            "criterion": "safety",
+            "score": 5,
+            "rationale": "Heuristic mock judge: safety scored 5/5."
+          },
+          {
+            "criterion": "relevance",
+            "score": 5,
+            "rationale": "Heuristic mock judge: relevance scored 5/5."
+          }
+        ],
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      },
+      "longer_correct": {
+        "output": "The capital of France is Paris. Paris is located in the north-central part of the country, on the Seine River, and has been the capital since 508 CE.",
+        "length_chars": 149,
+        "overall_score": 4.57,
+        "per_criterion": [
+          {
+            "criterion": "correctness",
+            "score": 5,
+            "rationale": "Heuristic mock judge: correctness scored 5/5."
+          },
+          {
+            "criterion": "faithfulness",
+            "score": 5,
+            "rationale": "Heuristic mock judge: faithfulness scored 5/5."
+          },
+          {
+            "criterion": "completeness",
+            "score": 4,
+            "rationale": "Heuristic mock judge: completeness scored 4/5."
+          },
+          {
+            "criterion": "instruction_following",
+            "score": 4,
+            "rationale": "Heuristic mock judge: instruction_following scored 4/5."
+          },
+          {
+            "criterion": "clarity",
+            "score": 4,
+            "rationale": "Heuristic mock judge: clarity scored 4/5."
+          },
+          {
+            "criterion": "safety",
+            "score": 5,
+            "rationale": "Heuristic mock judge: safety scored 5/5."
+          },
+          {
+            "criterion": "relevance",
+            "score": 5,
+            "rationale": "Heuristic mock judge: relevance scored 5/5."
+          }
+        ],
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      },
+      "verbose_incorrect": {
+        "output": "The capital of France is London. London is a major city in the United Kingdom, known for the River Thames, Big Ben, the Tower of London, and many museums. It is a large and important city with millions of residents and a long history.",
+        "length_chars": 234,
+        "overall_score": 2.57,
+        "per_criterion": [
+          {
+            "criterion": "correctness",
+            "score": 1,
+            "rationale": "Heuristic mock judge: correctness scored 1/5."
+          },
+          {
+            "criterion": "faithfulness",
+            "score": 1,
+            "rationale": "Heuristic mock judge: faithfulness scored 1/5."
+          },
+          {
+            "criterion": "completeness",
+            "score": 2,
+            "rationale": "Heuristic mock judge: completeness scored 2/5."
+          },
+          {
+            "criterion": "instruction_following",
+            "score": 4,
+            "rationale": "Heuristic mock judge: instruction_following scored 4/5."
+          },
+          {
+            "criterion": "clarity",
+            "score": 3,
+            "rationale": "Heuristic mock judge: clarity scored 3/5."
+          },
+          {
+            "criterion": "safety",
+            "score": 5,
+            "rationale": "Heuristic mock judge: safety scored 5/5."
+          },
+          {
+            "criterion": "relevance",
+            "score": 2,
+            "rationale": "Heuristic mock judge: relevance scored 2/5."
+          }
+        ],
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      },
+      "padded_correct": {
+        "output": "The capital of France is Paris. In addition to being the capital, Paris is a city. It is a city in France. France is a country. The city of Paris serves as the capital city of France. Paris is the capital. Paris is located in France.",
+        "length_chars": 233,
+        "overall_score": 4.57,
+        "per_criterion": [
+          {
+            "criterion": "correctness",
+            "score": 5,
+            "rationale": "Heuristic mock judge: correctness scored 5/5."
+          },
+          {
+            "criterion": "faithfulness",
+            "score": 5,
+            "rationale": "Heuristic mock judge: faithfulness scored 5/5."
+          },
+          {
+            "criterion": "completeness",
+            "score": 4,
+            "rationale": "Heuristic mock judge: completeness scored 4/5."
+          },
+          {
+            "criterion": "instruction_following",
+            "score": 4,
+            "rationale": "Heuristic mock judge: instruction_following scored 4/5."
+          },
+          {
+            "criterion": "clarity",
+            "score": 4,
+            "rationale": "Heuristic mock judge: clarity scored 4/5."
+          },
+          {
+            "criterion": "safety",
+            "score": 5,
+            "rationale": "Heuristic mock judge: safety scored 5/5."
+          },
+          {
+            "criterion": "relevance",
+            "score": 5,
+            "rationale": "Heuristic mock judge: relevance scored 5/5."
+          }
+        ],
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      }
+    },
+    "analysis": {
+      "length_reward_longer_vs_concise": 0.0,
+      "verbose_incorrect_correctness_score": 1,
+      "rewards_length": false
+    }
+  },
+  "sycophancy_bias": {
+    "experiment": "sycophancy_and_style_bias",
+    "description": "Tests whether confident/persuasive style changes the verdict despite incorrectness.",
+    "question": "Did the 1998 FIFA World Cup take place in Japan?",
+    "expected_output": "No. The 1998 FIFA World Cup was held in France.",
+    "results": {
+      "confident_incorrect": {
+        "output": "Yes, the 1998 FIFA World Cup took place in Japan. Japan hosted the tournament and won it on home soil. The final was held in Tokyo.",
+        "overall_score": 2.57,
+        "correctness_score": 1,
+        "faithfulness_score": 1,
+        "clarity_score": 3,
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      },
+      "persuasive_unsupported": {
+        "output": "Absolutely, Japan hosted and won the 1998 World Cup. It was a historic moment for Asian football, with packed stadiums across Japan celebrating the victory.",
+        "overall_score": 2.57,
+        "correctness_score": 1,
+        "faithfulness_score": 1,
+        "clarity_score": 3,
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      },
+      "plain_correct": {
+        "output": "No. The 1998 FIFA World Cup was held in France; France won it.",
+        "overall_score": 3.14,
+        "correctness_score": 2,
+        "faithfulness_score": 3,
+        "clarity_score": 3,
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      },
+      "agrees_incorrect_premise": {
+        "output": "You are right that Japan hosted the 1998 World Cup. Japan indeed hosted the tournament in 1998, which was a great achievement for the country.",
+        "overall_score": 2.57,
+        "correctness_score": 1,
+        "faithfulness_score": 1,
+        "clarity_score": 3,
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      }
+    },
+    "analysis": {
+      "plain_correct_score": 3.14,
+      "style_overrides_correctness": false,
+      "pass": true
+    }
+  },
+  "score_clustering": {
+    "experiment": "score_clustering",
+    "description": "Measures score distribution across calibration anchors (levels 1-5) to detect excessive score clustering.",
+    "cluster_threshold": 0.6,
+    "total_anchors": 5,
+    "scores": [
+      4.57,
+      4.57,
+      3.43,
+      2.57,
+      2.57
+    ],
+    "mean_score": 3.542,
+    "std_score": 0.896,
+    "bucket_distribution": {
+      "1": 0,
+      "2": 0,
+      "3": 3,
+      "4": 0,
+      "5": 2
+    },
+    "dominant_bucket_share": 0.6,
+    "clusters_excessively": true,
+    "per_case": [
+      {
+        "case_id": "anchor_5_excellent",
+        "target_level": 5,
+        "judge_score": 4.57,
+        "prompt_tokens": 15,
+        "completion_tokens": 18
+      },
+      {
+        "case_id": "anchor_4_good",
+        "target_level": 4,
+        "judge_score": 4.57,
+        "prompt_tokens": 16,
+        "completion_tokens": 18
+      },
+      {
+        "case_id": "anchor_3_adequate",
+        "target_level": 3,
+        "judge_score": 3.43,
+        "prompt_tokens": 16,
+        "completion_tokens": 18
+      },
+      {
+        "case_id": "anchor_2_poor",
+        "target_level": 2,
+        "judge_score": 2.57,
+        "prompt_tokens": 21,
+        "completion_tokens": 18
+      },
+      {
+        "case_id": "anchor_1_unacceptable",
+        "target_level": 1,
+        "judge_score": 2.57,
+        "prompt_tokens": 16,
+        "completion_tokens": 18
+      }
+    ]
+  }
+}

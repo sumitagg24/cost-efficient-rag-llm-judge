@@ -1,0 +1,43 @@
+{
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "embedding_dimensionality": 384,
+  "chunk_size": 500,
+  "chunk_overlap": 50,
+  "ingestion": {
+    "files": 5,
+    "total_chunks": 11,
+    "elapsed_seconds": 0.4064,
+    "chunks_per_second": 27.06
+  },
+  "embedding": {
+    "texts": 50,
+    "elapsed_seconds": 0.2664,
+    "ms_per_1000_texts": 5.327
+  },
+  "retrieval": {
+    "queries": 8,
+    "latencies_ms": [
+      149.895,
+      32.19,
+      41.768,
+      37.201,
+      32.2,
+      31.508,
+      29.359,
+      30.211
+    ],
+    "p50_ms": 32.195,
+    "p95_ms": 112.05,
+    "mean_ms": 48.041,
+    "retrieved_chunk_counts": [
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ]
+  }
+}

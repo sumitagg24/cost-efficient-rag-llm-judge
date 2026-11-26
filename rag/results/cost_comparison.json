@@ -1,0 +1,56 @@
+{
+  "assumptions": {
+    "vector_dimensionality": 384,
+    "vector_encoding": "float32",
+    "bytes_per_vector_raw": 1536,
+    "metadata_bytes_per_vector_estimate": 512,
+    "total_bytes_per_vector_estimate": 2048,
+    "replication": {
+      "self_hosted": "single node, no replication (development/low-cost).",
+      "managed": "3x replica factor typical for managed HA."
+    },
+    "self_hosted": {
+      "instance": "General-purpose cloud VM, 4 vCPU / 16 GB RAM.",
+      "storage_type": "General-purpose SSD (gp3-equivalent).",
+      "storage_cost_per_gb_month_usd": 0.08,
+      "instance_cost_per_hour_usd": 0.08,
+      "backup_cost_per_gb_month_usd": 0.05
+    },
+    "managed": {
+      "tier": "Starter / entry managed tier (representative).",
+      "storage_cost_per_gb_month_usd": 0.25,
+      "index_read_write_units": "included up to tier limits; overage estimate applied.",
+      "backup_included": "1-day point-in-time restore included at entry tier."
+    }
+  },
+  "calculations_note": "Analytical estimates only. Storage = vectors * dim * 4 bytes + metadata overhead. Self-hosted includes a 4vCPU/16GB VM (730 h/mo), SSD storage and snapshots. Managed uses 3x replication and a premium per-GB rate. Real pricing varies by provider, region and tier.",
+  "rows": [
+    {
+      "vectors": 100000,
+      "raw_vector_gb": 0.143,
+      "estimated_storage_gb_with_metadata": 0.191,
+      "managed_storage_gb_3x_replica": 0.572,
+      "self_hosted_estimate_usd_per_month": 58.42,
+      "managed_estimate_usd_per_month": 0.14,
+      "cheaper": "managed"
+    },
+    {
+      "vectors": 1000000,
+      "raw_vector_gb": 1.431,
+      "estimated_storage_gb_with_metadata": 1.907,
+      "managed_storage_gb_3x_replica": 5.722,
+      "self_hosted_estimate_usd_per_month": 58.65,
+      "managed_estimate_usd_per_month": 1.43,
+      "cheaper": "managed"
+    },
+    {
+      "vectors": 10000000,
+      "raw_vector_gb": 14.305,
+      "estimated_storage_gb_with_metadata": 19.073,
+      "managed_storage_gb_3x_replica": 57.22,
+      "self_hosted_estimate_usd_per_month": 60.88,
+      "managed_estimate_usd_per_month": 14.31,
+      "cheaper": "managed"
+    }
+  ]
+}

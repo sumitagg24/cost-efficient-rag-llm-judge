@@ -1,0 +1,24 @@
+{
+  "top_k": 5,
+  "threshold": 0.0,
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "embedding_dimensionality": 384,
+  "chunk_size": 500,
+  "chunk_overlap": 50,
+  "retrieval": {
+    "recall": 0.5,
+    "hit_rate": 0.5,
+    "mrr": 0.4417,
+    "ndcg": 0.4597,
+    "context_precision": 0.12
+  },
+  "answer": {
+    "total_questions": 20,
+    "provider": "mock",
+    "model": "gpt-3.5-turbo",
+    "mean_faithfulness": 5.0,
+    "mean_answer_relevance": 5.0,
+    "mean_citation_correctness": 5.0,
+    "judge_method": "heuristic"
+  }
+}

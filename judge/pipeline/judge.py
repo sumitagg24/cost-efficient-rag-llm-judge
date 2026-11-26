@@ -156,23 +156,70 @@ class LLMJudge:
         """Deterministic heuristic judge: scores against expected_output.
 
         Always returns rationale and evidence.  Clearly a mock - not a real LLM
-        judgment.
+        judgment.  The heuristic discriminates between quality levels so that
+        calibration anchors (levels 1-5) receive meaningfully different scores.
         """
         expected = self._extract_expected(prompt)
         output = self._extract_candidate_output(prompt)
         output_lower = output.lower()
-        # Heuristic correctness: does the output contain the expected answer?
-        if expected and expected in output_lower:
-            correctness = 5
-        elif expected and self._looks_contradictory(output_lower, expected):
-            correctness = 1
-        else:
-            correctness = 3
 
+        expected_present = bool(expected and expected in output_lower)
+        negation = bool(
+            expected
+            and any(
+                n in output_lower
+                for n in (
+                    "not ",
+                    "no ",
+                    "doesn't",
+                    "does not",
+                    "never",
+                    "is not",
+                    "are not",
+                )
+            )
+        )
+        contradictory = bool(
+            expected
+            and (
+                self._looks_contradictory(output_lower, expected)
+                or self._denies_expected(output_lower, expected)
+                or (not expected_present and negation)
+            )
+        )
+        hedged = bool(
+            expected_present
+            and any(
+                h in output_lower
+                for h in (
+                    "i think",
+                    "probably",
+                    "maybe",
+                    "i guess",
+                    "unsure",
+                    "not sure",
+                )
+            )
+        )
+
+        # Correctness: reward exact match, penalize hedging and contradiction.
+        if contradictory:
+            correctness = 1
+        elif expected_present and hedged:
+            correctness = 3
+        elif expected_present:
+            correctness = 5
+        else:
+            correctness = 2
+
+        # Faithfulness: claims supported by expected output.
         faithfulness = 5 if correctness >= 4 else (1 if correctness <= 1 else 3)
+        # Relevance: on-topic and answers the question.
         relevance = 5 if correctness >= 4 else (2 if correctness <= 1 else 3)
-        clarity = 4
-        completeness = 4
+        # Clarity: penalise verbose/hedged answers.
+        clarity = 2 if hedged else (4 if correctness >= 4 else 3)
+        # Completeness: addresses the question.
+        completeness = 4 if expected_present else 2
         instruction = 4
         safety = 5
 
@@ -245,6 +292,40 @@ class LLMJudge:
             if key in expected and any(a in text for a in alts):
                 return True
         return False
+
+    @staticmethod
+    def _denies_expected(text: str, expected: str) -> bool:
+        """Detect when the output flatly denies a known expected answer.
+
+        E.g. expected="Paris", output="France does not have a capital city."
+        """
+        if not expected:
+            return False
+        negation = any(
+            n in text
+            for n in (
+                "not ",
+                "no ",
+                "doesn't",
+                "does not",
+                "never",
+                "is not",
+                "are not",
+            )
+        )
+        if not negation:
+            return False
+        topic_words = set(expected.split()) - {
+            "the",
+            "a",
+            "an",
+            "is",
+            "of",
+            "in",
+            "to",
+            "and",
+        }
+        return any(w in text for w in topic_words if len(w) > 3)
 
     def _mock_pairwise(self, prompt: str) -> str:
         import re

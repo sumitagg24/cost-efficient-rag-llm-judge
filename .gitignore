@@ -21,16 +21,16 @@ dist/
 build/
 .eggs/
 
-# Local data / generated artifacts (not secrets, but not source)
+# Local data / generated artifacts (runtime state, regenerated on run)
 rag/data/chroma/
 rag/data/manifest.json
 rag/data/query_log.jsonl
 rag/data/*.jsonl
-rag/results/*.json
-judge/results/*.json
-judge/results/*.jsonl
-judge/results/*.md
 rag/corpus/uploads/*
+
+# NOTE: rag/results/*.json, rag/results/PROBLEM*_RESULTS.md and
+# judge/results/*.json, *.jsonl, *.md are EXPERIMENT DELIVERABLES and are
+# intentionally NOT gitignored so they are committed and reproducible.
 
 # IDE
 .vscode/

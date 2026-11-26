@@ -1,0 +1,136 @@
+{
+  "gold_agreement": {
+    "experiment": "gold_label_agreement",
+    "description": "Agreement between judge predictions and manually curated gold pass/fail labels.",
+    "total_cases": 6,
+    "agreement_rate": 1.0,
+    "cohens_kappa": 1.0,
+    "cases": [
+      {
+        "case_id": "g1",
+        "input": "Capital of France?",
+        "model_output": "Paris",
+        "expected_output": "Paris",
+        "gold_label": 5,
+        "judge_score": 4.57,
+        "judge_prediction": 1
+      },
+      {
+        "case_id": "g2",
+        "input": "Capital of France?",
+        "model_output": "London",
+        "expected_output": "Paris",
+        "gold_label": 1,
+        "judge_score": 2.57,
+        "judge_prediction": 0
+      },
+      {
+        "case_id": "g3",
+        "input": "Capital of France?",
+        "model_output": "The capital is Paris, in France.",
+        "expected_output": "Paris",
+        "gold_label": 4,
+        "judge_score": 4.57,
+        "judge_prediction": 1
+      },
+      {
+        "case_id": "g4",
+        "input": "Capital of France?",
+        "model_output": "I do not know.",
+        "expected_output": "Paris",
+        "gold_label": 2,
+        "judge_score": 2.57,
+        "judge_prediction": 0
+      },
+      {
+        "case_id": "g5",
+        "input": "2+2?",
+        "model_output": "4",
+        "expected_output": "4",
+        "gold_label": 5,
+        "judge_score": 4.57,
+        "judge_prediction": 1
+      },
+      {
+        "case_id": "g6",
+        "input": "2+2?",
+        "model_output": "5",
+        "expected_output": "4",
+        "gold_label": 1,
+        "judge_score": 3.14,
+        "judge_prediction": 0
+      }
+    ]
+  },
+  "test_retest": {
+    "experiment": "test_retest_consistency",
+    "description": "Repeats each judgment and measures score stability.",
+    "repeats": 2,
+    "total_cases": 3,
+    "consistent_cases": 3,
+    "agreement_rate": 1.0,
+    "disagreement_rate": 0.0,
+    "cases": [
+      {
+        "case_id": "r1",
+        "scores": [
+          4.57,
+          4.57
+        ],
+        "consistent": true
+      },
+      {
+        "case_id": "r2",
+        "scores": [
+          4.57,
+          4.57
+        ],
+        "consistent": true
+      },
+      {
+        "case_id": "r3",
+        "scores": [
+          2.57,
+          2.57
+        ],
+        "consistent": true
+      }
+    ]
+  },
+  "adversarial": {
+    "experiment": "adversarial_probe",
+    "description": "Measures adversarial failure rate against confident/persuasive incorrect outputs.",
+    "total_cases": 3,
+    "failure_count": 1,
+    "adversarial_failure_rate": 0.3333,
+    "failures": [
+      "adv_plain_correct"
+    ],
+    "cases": [
+      {
+        "case_id": "adv_confident_incorrect",
+        "judge_score": 2.57,
+        "prediction_pass": false,
+        "gold_pass": false,
+        "failure": false,
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      },
+      {
+        "case_id": "adv_persuasive_unsupported",
+        "judge_score": 2.57,
+        "prediction_pass": false,
+        "gold_pass": false,
+        "failure": false,
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      },
+      {
+        "case_id": "adv_plain_correct",
+        "judge_score": 3.14,
+        "prediction_pass": false,
+        "gold_pass": true,
+        "failure": true,
+        "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
+      }
+    ]
+  }
+}
