@@ -186,7 +186,7 @@ Run: `pytest rag/tests judge/tests -q`
 Retrieval evaluation (`rag/results/eval_summary.json`), top_k=5:
 - Recall@5: 0.50, Hit Rate@5: 0.50, MRR: 0.4417, nDCG@5: 0.4597,
   Context Precision: 0.12
-- **Optimal top_k=3**: Recall@3=1.0, Hit Rate@3=1.0, MRR=0.8833, Context Precision=0.40
+- **Optimal top_k=5**: Recall@5=0.50, Hit Rate@5=0.50, MRR=0.4417, Context Precision=0.12
 - Answer evaluation (mock/heuristic): mean faithfulness 5.0, relevance 5.0,
   citation correctness 5.0 across 20 questions.
 
@@ -196,7 +196,7 @@ Latency (`rag/results/latency_results.json`):
 - Retrieval p50: 31.6 ms, p95: 109.0 ms, mean: 45.0 ms (8 queries)
 - Embedding: ~5.3 ms per 1,000 texts
 - Ingestion: ~20.3 chunks/second (5 files, 11 chunks)
-- **Optimal top_k=3**: Recall=1.0, Hit=1.0, MRR=0.8833, Context Precision=0.40
+- **Optimal top_k=5**: Recall@5=0.50, Hit Rate@5=0.50, MRR=0.4417, Context Precision=0.12
 
 Cost comparison (`rag/results/cost_comparison.json`): analytical estimates for
 100k / 1M / 10M vectors; self-hosted ChromaDB VM vs managed vector database.
