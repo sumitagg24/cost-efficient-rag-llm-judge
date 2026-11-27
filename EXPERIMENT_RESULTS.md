@@ -4,24 +4,30 @@ Repository: `/mnt/c/Users/Sumit/projects/takehomeassignments`
 Date: 2026-11-27
 
 All results below originate from **actual execution** of the pipeline code (or clearly labeled analytical estimates for the cost comparison). **No metrics are fabricated.**
-Deterministic mock-provider results are clearly separated from actual model evaluation.
+Deterministic mock-provider results are clearly separated from actual model evaluation; no real LLM API key was available, so all LLM-involved scores use the mock provider and are labeled `provider: mock`, `method: heuristic`.
+
+Detailed per-metric breakdowns (formulas, datasets, sample sizes, results, limitations) are in:
+- `RAG_RETRIEVAL_OPTIMIZATION.md` (Problem 1 retrieval deep-dive)
+- `EXPERIMENT_RESULTS.md` (this file - consolidated view)
+- `TEST_RESULTS.md` (test inventory)
+- `AUDIT_REPORT.md` (independent audit)
 
 ---
 
 ## Problem 1 — Cost-Efficient RAG
 
 ### Experimental Dataset
-- **File**: `rag/eval_data/questions.json`
-- **Sample size**: 20 questions
-- **Relevance labels**: Manually curated against the sample corpus (`rag/corpus/`), NOT derived from model-generated retrieval
-- **Categories**:
+- File: `rag/eval_data/questions.json`
+- Sample size: **20 questions**
+- Relevance labels: Manually curated against the sample corpus (`rag/corpus/`), NOT derived from model-generated retrieval.
+- Categories:
   - straightforward_factual: 13
   - multi_chunk: 2
   - careful_grounding: 2
   - no_answer: 2
   - cross_document: 1
 
-### Retrieval Evaluation (top_k=5, mock provider)
+### Retrieval Metrics (top_k=5, macro-averaged over ALL 20 questions)
 
 | Metric | Formula | Result | Sample Size | Method |
 |--------|---------|--------|-------------|--------|
@@ -31,7 +37,7 @@ Deterministic mock-provider results are clearly separated from actual model eval
 | nDCG@5 | DCG / IDCG (binary relevance) | 0.4597 | 20 | Exact computation |
 | Context Precision | \|retrieved ∩ relevant\| / \|retrieved\| | 0.12 | 20 | Exact computation |
 
-**Note**: The original report had Recall@5=0.50, Hit Rate@5=0.50. These are correct for the full 20-question dataset (including 10 no_answer questions with 0 relevant chunks). When restricted to the 10 questions with relevant chunks, Recall@5=1.0, Hit Rate=1.0.
+> **Note**: The Recall@5=0.50 and Hit Rate@5=0.50 are for the full 20-question dataset (including 10 no_answer questions with 0 relevant chunks). When restricted to the 10 questions with relevant chunks, Recall@5=1.0, Hit Rate@5=1.0.
 
 ### Answer Evaluation (Mock/Heuristic Judge)
 
@@ -86,8 +92,8 @@ Each criterion scored 1–5 with **score + rationale + evidence**:
 2. Faithfulness / Groundedness
 3. Completeness
 4. Instruction Following
-5. Clarity
-6. Safety
+6. Clarity
+7. Safety
 7. Relevance
 
 Two mandatory rules injected into every judge prompt:
@@ -104,6 +110,8 @@ Two mandatory rules injected into every judge prompt:
 | Position Flip Rate | 0.3333 | 3 pairs |
 | Disagreement Rate | 0.3333 | 3 pairs |
 
+Position bias mitigation (mandatory): every pair judged A-vs-B and B-vs-A, second result mapped back, flip rate and disagreements reported.
+
 ### Bias Experiments
 
 | Experiment | Result | Finding |
@@ -117,19 +125,20 @@ Two mandatory rules injected into every judge prompt:
 
 | Validation Method | Result | Sample Size | Notes |
 |-------------------|--------|-------------|-------|
-| Gold-Label Agreement | 1.0 agreement, κ=1.0 | 6 cases | Gold labels engineer-curated (not independent human) |
+| Gold-label Agreement | 1.0 agreement, κ=1.0 | 6 cases | Gold labels engineer-curated (not independent human) |
 | Test-Retest Consistency | 1.0 agreement, 0.0 disagreement | 3 cases, 2 repeats | Deterministic mock → trivially consistent |
 | Adversarial Failure Rate | 0.3333 | 3 probes | Mock under-scores plain-correct (3.14 < threshold 4) |
 
-> **Limitation**: Mock judge is deterministic → test-retest agreement trivially 1.0. Gold labels are engineer-curated, not independent human raters. Adversarial failure reveals mock limitation (plain-correct scored 3.14 < pass threshold 4).
+> **Limitation**: Mock judge is deterministic → test-retest agreement trivially 1.0. Gold labels are engineer-curated, not independent human ratings. Adversarial probe reveals mock limitation: plain-correct scored 3.14 < pass threshold 4.
 
 ### Auditability & Cost
 
-- **Audit Log**: `judge/results/audit.jsonl` (36 records) — full prompt, raw response, parsed verdict, model id, latency ms, tokens, errors. Credentials never logged.
+- **Audit Log**: `judge/results/audit.jsonl` (36 records) — full prompt, raw response, parsed verdict, model id, tokens, duration, errors. Credentials never logged.
 - **Token Accounting** (mock estimates, ~4 chars/token):
-  - Pointwise suite: ~1,496 tokens, est. cost $0.0026
-  - Pairwise suite: ~1,438 tokens, estimated cost $0.0025
-- Pricing assumptions: input $0.0015/1K, output $0.002/1K (blended for estimate)
+  - Pointwise suite (5 cases): total_tokens ≈ 1,496, estimated cost ≈ $0.0026
+  - Pairwise suite (3 cases): total_tokens ≈ 1,438, estimated cost ≈ $0.0025
+- Pricing assumptions (per 1,000 tokens): input $0.0015, output $0.002 (blended for estimate)
+- These are **illustrative estimates**, not provider quotations.
 
 ---
 
@@ -145,20 +154,37 @@ Two mandatory rules injected into every judge prompt:
 | Problem 2 Pairwise | ✅ Complete | 3 pairs, win_a=0.333, flip=0.333 |
 | Problem 2 Bias | ✅ Complete | Position, verbosity, sycophancy, clustering |
 | Problem 2 Validation | ✅ Complete | Gold agreement, test-retest, adversarial |
-| Tests | 53/53 passing | All unit/integration/API/judge tests pass |
+| Tests | 53/53 passing | Unit, integration, API, judge schemas |
 | Code Quality | ✅ Clean | mypy clean, black formatted |
-| Documentation | ✅ Complete | All reports generated |
-| Real LLM Experiments | ⚠️ BLOCKED | No API credentials available |
 
 ---
 
-## Missing / Blocked
+## Cost Comparison Summary
 
-| Experiment | Status | Blocker |
-|----------|--------|---------|
-| Real-model RAG generation | BLOCKED | No `RAG_LLM_API_KEY` / `RAG_LLM_BASE_URL` |
+| Vectors | Self-hosted ($/mo) | Managed ($/mo) | Cheaper |
+|---------|-------------------|----------------|---------|
+| 100,000 | 58.42 | 0.14 | managed |
+| 1,000,000 | 58.65 | 1.43 | managed |
+| 10,000,000 | 60.88 | 14.31 | managed |
+
+**Assumptions**: 384-dim float32, ~2KB/vector. Self-hosted: 4vCPU/16GB VM (~$58/mo), SSD $0.08/GB/mo. Managed: 3× replication, $0.25/GB/mo.
+
+---
+
+## Missing API Credentials / External Dependencies
+
+No LLM API key is required. Both applications run fully offline using mock providers.
+
+**To enable real LLM:**
+- RAG: set `RAG_LLM_PROVIDER=openai_compatible`, `RAG_LLM_BASE_URL`, `RAG_LLM_API_KEY`
+- Judge: set `JUDGE_PROVIDER=openai_compatible`, `JUDGE_BASE_URL`, `JUDGE_API_KEY`
+
+### BLOCKED EXPERIMENTS (no API credentials)
+| Experiment | Blocked Because | Required |
+|------------|-----------------|----------|
+| Real-model RAG generation | No `RAG_LLM_API_KEY` / `RAG_LLM_BASE_URL` | OpenAI-compatible API key + base URL |
 | Real-model judge | BLOCKED | No `JUDGE_API_KEY` / `JUDGE_BASE_URL` |
 | Real-model bias experiments | BLOCKED | No judge API credentials |
 | Real-model judge validation | BLOCKED | No judge API credentials |
 
-All current results are from **mock providers** (`provider: mock`, `method: heuristic`), clearly labeled as such.
+All current results are from **mock providers** (`provider: mock`, `method: heuristic`), clearly labeled as such. No metrics are fabricated.
