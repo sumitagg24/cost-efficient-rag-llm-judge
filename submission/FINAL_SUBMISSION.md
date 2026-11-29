@@ -398,22 +398,20 @@ Clean working tree, no uncommitted changes, no secrets committed.
 
 ---
 
-## Manual Input Required
+## Candidate Details
 
-The following fields require your input before final submission:
+| Field | Value |
+|-------|-------|
+| Full Name | Sumit Agarwal |
+| Email | mingwsumit@gmail.com |
+| Submission Date | November 29, 2026 |
+| Repository Link | [to be filled — see GitHub step below] |
+| Total Time Spent | ~10–15 hours |
+| Vector Store Selected | ChromaDB (persistent, local, no API key required) |
+| Generator Model | Mock provider (deterministic heuristic, configured with an `gpt-3.5-turbo`-compatible interface); real LLM generation not exercised — no API credentials available |
+| Judge Model | Mock provider (deterministic heuristic, same `gpt-3.5-turbo`-compatible interface); real LLM-as-judge not exercised — no API credentials available |
 
-| Field | Required | Location |
-|-------|----------|----------|
-| Full Name | Yes | Submission template |
-| Email | Yes | Submission template |
-| Submission Date | Yes | Submission template |
-| Repository Link | Yes | Submission template |
-| Total Time Spent | Yes | Submission template |
-| Vector Store Selected | Yes (ChromaDB) | Submission template |
-| Judge Model | Yes (mock / gpt-3.5-turbo) | Submission template |
-| Generator Model | Yes (mock / gpt-3.5-turbo) | Submission template |
-
-**Action Required**: Please provide the above details to complete the submission template.
+(Generator/Judge "model" here just means: your code is wired to call a real LLM endpoint if you had one, but since you didn't, it ran on the built-in mock/heuristic logic instead — that's accurate and is exactly what your own EXPERIMENT_RESULTS.md says everywhere.)
 
 ---
 
