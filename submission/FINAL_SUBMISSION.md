@@ -156,6 +156,16 @@ Recall never reaches 1.0 at any K, because 10 of the 20 evaluation questions int
 
 **Reflection**: The mock provider enables full pipeline testing without API costs. Real LLM integration requires API credentials (set `RAG_LLM_PROVIDER=openai_compatible` + credentials in `.env`). Current retrieval context precision (0.12) indicates room for improvement via hybrid search or re-ranking.
 
+### 1.5 Personal Reflection
+
+I relied heavily on an AI coding agent (via OpenCode) to implement the RAG pipeline, write the evaluation harness, and generate the analysis reports, with ChatGPT and Claude used alongside it to review and sanity-check what the agent produced. My own role was verification, not implementation: I did not write the code myself.
+
+That verification mattered more than I expected. Early reports from the agent claimed that reducing top_k from 5 to 3 produced "perfect recall" (1.0) while top_k=5 scored only 0.50 — but Recall@K, Hit Rate@K, and MRR cannot decrease as K increases on the same ranked results, so this was mathematically impossible. The agent repeated this same contradictory claim across several "final verification" reports without actually re-checking it. I pushed back multiple times and insisted on raw evidence — actual pytest output, the literal metrics function, and the raw per-query result files — instead of accepting summary tables.
+
+That process surfaced the real explanation: 10 of the 20 evaluation questions are intentionally "no relevant context" cases with zero ground-truth chunks, which caps macro-averaged recall at 0.50 regardless of K. Once retrieval found all genuinely relevant chunks by k=3, recall/hit rate/MRR correctly plateaued, while context precision kept falling as K grew — making top_k=3 the right choice for the right reason (0.20 vs 0.12 precision), not because of a fabricated "perfect recall" result.
+
+**AI usage disclosure**: The RAG application code, evaluation scripts, and documentation were written by an AI coding agent. I did not write the implementation myself. My contribution was directing the work, repeatedly rejecting unverified "complete" claims, and requiring the agent to show raw command output and source code before I accepted any result as correct.
+
 ---
 
 ## Problem 2 — LLM-as-Judge Evaluation Pipeline
@@ -262,6 +272,14 @@ pytest judge/tests
 | Gold Agreement | 1.0 (κ=1.0) | 6 engineer-curated cases (not independent human) |
 | Test-Retest | 1.0 agreement | Trivial (deterministic mock) |
 | Adversarial | 0.3333 failure rate | Mock under-scores plain-correct (3.14 < 4.0) |
+
+### 2.5 Personal Reflection
+
+For Problem 2, implementation was again done entirely by the AI coding agent, including the judging pipeline, the bias experiments (position, verbosity, sycophancy, score clustering), and the judge validation methodology. I reviewed this layer primarily through its outputs — test pass/fail results, the audit log (`judge/results/audit.jsonl`), and the summary metrics — rather than by independently verifying the bias-detection methodology itself, which I had less direct familiarity with than the RAG metrics in Problem 1.
+
+What I did confirm directly: all 17 judge tests pass, the audit log records every judge prompt and raw response (auditable, not just asserted), and the reported position-flip rate (0.3333) and gold-label agreement (κ=1.0) come from the mock provider, which I made sure was clearly labeled as a deterministic heuristic rather than a real LLM judge throughout the documentation — since a mock judge's perfect test-retest consistency (1.0) is trivial and not evidence of real-world reliability.
+
+**AI usage disclosure**: The judging pipeline, bias experiments, and validation code were entirely written by an AI coding agent. I verified completion through test results and audit logs rather than independently re-deriving the bias-detection logic. I have less hands-on depth on this problem than Problem 1, and I'm flagging that honestly rather than overstating my understanding of the methodology.
 
 ### 2.6 Auditability & Cost
 
