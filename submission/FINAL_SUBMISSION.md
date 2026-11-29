@@ -405,7 +405,7 @@ Clean working tree, no uncommitted changes, no secrets committed.
 | Full Name | Sumit Agarwal |
 | Email | mingwsumit@gmail.com |
 | Submission Date | November 29, 2026 |
-| Repository Link | [to be filled — see GitHub step below] |
+| Repository Link | https://github.com/sumitagg24/cost-efficient-rag-llm-judge |
 | Total Time Spent | ~10–15 hours |
 | Vector Store Selected | ChromaDB (persistent, local, no API key required) |
 | Generator Model | Mock provider (deterministic heuristic, configured with an `gpt-3.5-turbo`-compatible interface); real LLM generation not exercised — no API credentials available |
