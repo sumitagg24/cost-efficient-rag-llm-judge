@@ -37,7 +37,25 @@ Detailed per-metric breakdowns (formulas, datasets, sample sizes, results, limit
 | nDCG@5 | DCG / IDCG (binary relevance) | 0.4597 | 20 | Exact computation |
 | Context Precision | \|retrieved ∩ relevant\| / \|retrieved\| | 0.12 | 20 | Exact computation |
 
-> **Note**: The Recall@5=0.50 and Hit Rate@5=0.50 are for the full 20-question dataset (including 10 no_answer questions with 0 relevant chunks). When restricted to the 10 questions with relevant chunks, Recall@5=1.0, Hit Rate@5=1.0.
+> **Note**: Recall@5=0.50 and Hit Rate@5=0.50 are macro-averaged over the full 20-question dataset; per-question results are in `rag/results/retrieval_results.json`.
+
+### Top-K Sweep (K = 1, 2, 3, 4, 5, 7, 10)
+
+Source: `rag/results/topk_sweep.json` (real re-retrieval per K, runner: `python rag/evaluation/topk_sweep.py`).
+
+| Top-K | Recall@K | Hit Rate@K | MRR | nDCG@K | Context Precision |
+|-------|----------|------------|-----|--------|-------------------|
+| 1 | 0.3750 | 0.4000 | 0.4000 | 0.4000 | 0.4000 |
+| 2 | 0.4250 | 0.4500 | 0.4250 | 0.4193 | 0.2500 |
+| 3 | **0.5000** | **0.5000** | **0.4417** | **0.4597** | **0.2000** |
+| 4 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.1500 |
+| 5 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.1200 |
+| 7 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.0857 |
+| 10 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.0600 |
+
+Recall never reaches 1.0 at any K, because 10 of the 20 evaluation questions intentionally have no ground-truth relevant chunk — they are the assignment's "no relevant context" cases, where the pipeline must state that the answer cannot be determined. Under the Recall@K definition such a question scores 0.0 for every K (anything retrieved is irrelevant by construction), which caps the macro-average over all 20 questions at 0.50 for every K. The other 10 questions contribute 12 relevant chunks in total, and all 12 are recovered within the top-3 — so recall, hit rate, MRR and nDCG are flat from K=3 onward while context precision keeps falling.
+
+**Recommended default: top_k=3.** It ties top_k=5 on recall, hit rate, MRR and nDCG while achieving better context precision (0.20 vs 0.12). The recorded metric run above was executed at the shipped default top_k=5.
 
 ### Answer Evaluation (Mock/Heuristic Judge)
 

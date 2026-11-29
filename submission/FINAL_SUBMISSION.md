@@ -79,6 +79,22 @@ python rag/benchmark/cost.py
 
 *All metrics computed against manually curated relevance labels (engineer-curated, not independent human raters).*
 
+#### Top-K Sweep (all 20 questions; source: `rag/results/topk_sweep.json`)
+
+| Top-K | Recall@K | Hit Rate@K | MRR | nDCG@K | Context Precision |
+|-------|----------|------------|-----|--------|-------------------|
+| 1 | 0.3750 | 0.4000 | 0.4000 | 0.4000 | 0.4000 |
+| 2 | 0.4250 | 0.4500 | 0.4250 | 0.4193 | 0.2500 |
+| 3 | **0.5000** | **0.5000** | **0.4417** | **0.4597** | **0.2000** |
+| 4 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.1500 |
+| 5 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.1200 |
+| 7 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.0857 |
+| 10 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.0600 |
+
+Recall never reaches 1.0 at any K, because 10 of the 20 evaluation questions intentionally have no ground-truth relevant chunk — they are the assignment's "no relevant context" cases, where the pipeline must state that the answer cannot be determined. Under the Recall@K definition such a question scores 0.0 for every K (anything retrieved is irrelevant by construction), which caps the macro-average over all 20 questions at 0.50 for every K. The other 10 questions contribute 12 relevant chunks in total, and all 12 are recovered within the top-3 — so recall, hit rate, MRR and nDCG are flat from K=3 onward while context precision keeps falling.
+
+**Recommended default: `top_k=3`.** It ties `top_k=5` on recall, hit rate, MRR and nDCG while achieving better context precision (0.20 vs 0.12); increasing K beyond 3 only dilutes the context window. The recorded metric run above was executed at the shipped default `top_k=5`; reproduce the sweep with `python rag/evaluation/topk_sweep.py`.
+
 #### Answer Evaluation (Mock Provider / Heuristic Judge)
 
 | Metric | Result | Sample Size | Method |

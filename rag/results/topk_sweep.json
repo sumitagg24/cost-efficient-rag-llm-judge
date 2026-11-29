@@ -1,0 +1,71 @@
+{
+  "method": "exact re-retrieval per K against curated relevance labels",
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "embedding_dimensionality": 384,
+  "chunk_size": 500,
+  "chunk_overlap": 50,
+  "threshold": 0.0,
+  "total_questions": 20,
+  "questions_without_ground_truth": 10,
+  "ground_truth_note": "10/20 evaluation questions intentionally have no ground-truth relevant chunk (the 'no relevant context' handling cases). For those questions recall is 0.0 by definition whenever anything is retrieved, which caps macro-averaged recall at 0.5 for every K.",
+  "recommended_top_k": 3,
+  "recommendation_rationale": "K=3 ties the larger K values on recall, hit rate, MRR and nDCG while retrieving fewer irrelevant chunks, so it has the best context precision among the saturating K values.",
+  "sweep": [
+    {
+      "top_k": 1,
+      "recall": 0.375,
+      "hit_rate": 0.4,
+      "mrr": 0.4,
+      "ndcg": 0.4,
+      "context_precision": 0.4
+    },
+    {
+      "top_k": 2,
+      "recall": 0.425,
+      "hit_rate": 0.45,
+      "mrr": 0.425,
+      "ndcg": 0.4193,
+      "context_precision": 0.25
+    },
+    {
+      "top_k": 3,
+      "recall": 0.5,
+      "hit_rate": 0.5,
+      "mrr": 0.4417,
+      "ndcg": 0.4597,
+      "context_precision": 0.2
+    },
+    {
+      "top_k": 4,
+      "recall": 0.5,
+      "hit_rate": 0.5,
+      "mrr": 0.4417,
+      "ndcg": 0.4597,
+      "context_precision": 0.15
+    },
+    {
+      "top_k": 5,
+      "recall": 0.5,
+      "hit_rate": 0.5,
+      "mrr": 0.4417,
+      "ndcg": 0.4597,
+      "context_precision": 0.12
+    },
+    {
+      "top_k": 7,
+      "recall": 0.5,
+      "hit_rate": 0.5,
+      "mrr": 0.4417,
+      "ndcg": 0.4597,
+      "context_precision": 0.0857
+    },
+    {
+      "top_k": 10,
+      "recall": 0.5,
+      "hit_rate": 0.5,
+      "mrr": 0.4417,
+      "ndcg": 0.4597,
+      "context_precision": 0.06
+    }
+  ]
+}

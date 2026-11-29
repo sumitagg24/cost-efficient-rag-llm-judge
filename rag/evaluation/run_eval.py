@@ -27,6 +27,8 @@ from rag.config import settings
 from rag.embedding import build_embedding_provider
 from rag.evaluation.metrics import aggregate, compute_query_metrics
 from rag.generation.generator import GroundedGenerator
+from rag.ingestion.chunker import Chunk, chunk_text
+from rag.ingestion.loader import load_document
 from rag.ingestion.service import IngestionService
 from rag.retrieval.retriever import Retriever
 from rag.vectordb.chroma import ChromaVectorStore
@@ -71,6 +73,35 @@ def _ground_truth_chunk_ids(chunks, question_entry: dict) -> List[str]:
                 if chunk.chunk_id not in gt:
                     gt.append(chunk.chunk_id)
     return gt
+
+
+def build_corpus_chunks() -> List[Chunk]:
+    """Re-chunk the sample corpus for ground-truth label matching.
+
+    Independent of the vector store so the curated relevance labels stay
+    connected to actual chunk content regardless of ingestion state.
+    """
+    corpus_chunks: List[Chunk] = []
+    for filename in sorted(os.listdir(CORPUS_DIR)):
+        path = os.path.join(CORPUS_DIR, filename)
+        if not os.path.isfile(path):
+            continue
+        try:
+            document = load_document(path, filename)
+        except Exception as exc:  # noqa: BLE001
+            print(f"[warn] cannot load {filename} for ground truth: {exc}")
+            continue
+        chunks = chunk_text(
+            document.content,
+            document.document_id,
+            document.document_name,
+            chunk_size=settings.chunk_size,
+            chunk_overlap=settings.chunk_overlap,
+            pages=document.pages,
+            base_metadata=document.metadata,
+        )
+        corpus_chunks.extend(chunks)
+    return corpus_chunks
 
 
 def _answer_judge(question: str, answer: str, chunks, provider) -> dict:
@@ -125,36 +156,9 @@ def run(top_k: int = 5, threshold: float = 0.0) -> dict:
 
     _ingest_corpus(service)
 
-    # Build ground-truth chunk objects by re-chunking the source files.  This is
-    # independent of the vector store and keeps the curated labels connected to
-    # actual chunk content.
-    from rag.ingestion.chunker import chunk_text
-    from rag.ingestion.loader import load_document
-
-    # with content for ground-truth matching, independent of the store.
-    from rag.ingestion.chunker import chunk_text
-    from rag.ingestion.loader import load_document
-
-    corpus_chunks = []
-    for filename in sorted(os.listdir(CORPUS_DIR)):
-        path = os.path.join(CORPUS_DIR, filename)
-        if not os.path.isfile(path):
-            continue
-        try:
-            document = load_document(path, filename)
-        except Exception as exc:  # noqa: BLE001
-            print(f"[warn] cannot load {filename} for ground truth: {exc}")
-            continue
-        chunks = chunk_text(
-            document.content,
-            document.document_id,
-            document.document_name,
-            chunk_size=settings.chunk_size,
-            chunk_overlap=settings.chunk_overlap,
-            pages=document.pages,
-            base_metadata=document.metadata,
-        )
-        corpus_chunks.extend(chunks)
+    # Ground-truth chunk objects, re-chunked from the source files (independent
+    # of the vector store) so curated labels stay connected to chunk content.
+    corpus_chunks = build_corpus_chunks()
 
     questions = _load_questions()
     retrieval_results = []

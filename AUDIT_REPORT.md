@@ -72,9 +72,10 @@ provider quotations; no secrets are stored in source or git.
 | 44 | Recall@K | Done | Implemented + hand-verified | Matches hand computation (0.6667 for test case) | None | — |
 | 45 | Hit Rate@K | Done | Implemented + hand-verified | Matches hand computation | None | — |
 | 46 | MRR | Done | Implemented + hand-verified | Matches hand computation (0.5 for rank-2) | None | — |
-| 47 | nDCG@K | Done | Implemented + hand-verified | Matches hand computation (0.4982) | None | — |
-| 48 | Context Precision | Done | Implemented + hand-verified | Matches hand computation (0.4) | None | — |
+| 47 | nDCG@K | Done | Implemented + hand-verified | Matches hand computation (0.3869 for relevant={a,b}, retrieved=[x,a,y,b,z] at k=3; earlier doc cited 0.4982 — corrected, see `RAG_RETRIEVAL_OPTIMIZATION.md` §2) | None | — |
+| 48 | Context Precision | Done | Implemented + hand-verified | Matches hand computation (0.3333 for the same k=3 case, i.e. 1/3; earlier doc cited 0.4 — corrected) | None | — |
 | 49 | Metric definitions documented | Done | Docstrings + README | Definitions explained | None | — |
+| 49b | Top-K sweep with persisted results file | Done | `rag/evaluation/topk_sweep.py` re-runs retrieval per K against curated labels | `rag/results/topk_sweep.json` (K = 1, 2, 3, 4, 5, 7, 10); recall saturates at K=3 | None | — |
 | 50 | Answer evaluation: faithfulness/relevance/citation correctness | Done | LLM-as-judge where configured; heuristic mock offline | mean 5.0/5.0/5.0 across 20 questions (mock) | Mock labeled heuristic | — |
 | 51 | Gold answers optional exact match/F1 | Not done | — | Not required ("optionally") | Optional, omitted | Low |
 | 52 | Distinguish automated vs human labels | Done | README states labels are engineer-curated, not independent human | Explicitly documented | None | — |
@@ -86,6 +87,24 @@ provider quotations; no secrets are stored in source or git.
 | 58 | Document assumptions (dim, storage, metadata, replication, CPU/RAM, storage, infra, managed pricing, backup, ops, limitations) | Done | `docs/technical_decisions.md` + `benchmark/cost.py` | All assumptions listed | None | — |
 | 58b | Use published pricing or identified estimates | Done | Labeled as estimates; no invented quotes | Stated "analytical estimates only" | None | — |
 | 58c | Trade-offs + when to switch to managed | Done | Documented in cost analysis | VM fixed cost vs managed per-GB | None | — |
+
+### Top-K sweep finding (added 2026-11-29)
+
+Persisted at `rag/results/topk_sweep.json`; reproduced by `python rag/evaluation/topk_sweep.py` (real re-retrieval for every question at each K, macro-averaged over all 20 questions):
+
+| Top-K | Recall@K | Hit Rate@K | MRR | nDCG@K | Context Precision |
+|-------|----------|------------|-----|--------|-------------------|
+| 1 | 0.3750 | 0.4000 | 0.4000 | 0.4000 | 0.4000 |
+| 2 | 0.4250 | 0.4500 | 0.4250 | 0.4193 | 0.2500 |
+| 3 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.2000 |
+| 4 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.1500 |
+| 5 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.1200 |
+| 7 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.0857 |
+| 10 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.0600 |
+
+10 of the 20 evaluation questions intentionally have no ground-truth relevant chunk — they are the assignment's "no relevant context" cases. Under Recall@K such a question scores 0.0 for every K whenever anything is retrieved, which caps macro-averaged recall at 0.50 for every K: Recall@3 is 0.50, not 1.0. The 12 relevant chunks belonging to the other 10 questions are all recovered within the top-3, so recall, hit rate, MRR and nDCG are flat from K=3 onward while context precision keeps falling (0.20 at K=3 vs 0.12 at K=5).
+
+**Recommendation**: `top_k=3` — it ties `top_k=5` on recall, hit rate, MRR and nDCG with better context precision (0.20 vs 0.12). The recorded evaluation run (`rag/results/eval_summary.json`) used the shipped default `top_k=5`.
 
 ### Problem 1 issues fixed during audit
 - None critical/high remained. All Problem 1 requirements verified working. Minor: mock-generator citation `[1]` added to body for citation correctness (resolved); `top_k` reporting clarified (resolved).

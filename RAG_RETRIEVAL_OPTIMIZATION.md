@@ -4,9 +4,9 @@
 
 This report documents the systematic investigation and optimization of the RAG application's retrieval quality. The investigation covered metric validation, Top-K benchmarking, embedding model comparison, and chunking configuration analysis.
 
-**Key Finding**: The baseline configuration (top_k=5, chunk_size=500, overlap=50, sentence-transformers/all-MiniLM-L6-v2) achieves the best possible recall/hit rate (0.50/0.50 macro-averaged over 20 queries) at top_k≥3, with context precision of 0.12 at top_k=5. The metrics are monotonic as expected (Recall, Hit Rate, MRR, nDCG non-decreasing with K; Context Precision non-increasing).
+**Key Finding**: Recall, Hit Rate, MRR and nDCG saturate at top_k=3 (0.5000 / 0.5000 / 0.4417 / 0.4597, macro-averaged over all 20 queries) and stay identical for every K ≥ 3, while Context Precision keeps falling as K grows (0.2000 at K=3 → 0.1200 at K=5 → 0.0600 at K=10). The metrics are monotonic as expected.
 
-**Key Finding**: The baseline configuration (top_k=5) is already optimal. The claim that "top_k=3 is optimal" was based on evaluating only the 10 queries with relevant chunks, not all 20 queries. When evaluated on all 20 queries (including 10 with no relevant chunks), all top_k ≥ 3 achieve identical recall/hit rate (0.50/0.50), with context precision decreasing as K increases.
+**Key Finding**: **top_k=3 is the recommended default** — it ties top_k=5 on recall, hit rate, MRR and nDCG while retrieving fewer irrelevant chunks, i.e. better context precision (0.20 vs 0.12). The full sweep (K = 1, 2, 3, 4, 5, 7, 10) is persisted in `rag/results/topk_sweep.json` and reproduced by `python rag/evaluation/topk_sweep.py`. (An earlier revision of this report claimed top_k=5 was "optimal" and elsewhere implied Recall@3 = 1.0; both claims were wrong — see §2.)
 
 ---
 
@@ -47,12 +47,14 @@ All metric implementations in `rag/evaluation/metrics.py` were verified against 
 | nDCG@K | DCG/IDCG with binary relevance | ✅ Verified |
 | Context Precision | \|relevant ∩ retrieved\| / \|retrieved\| | ✅ Verified |
 
-**Hand-calculated verification** (relevant={a,b}, retrieved=[x,a,y,b,z] at k=3):
-- Recall@3 = 2/2 = 1.0 ✅
-- Hit Rate@3 = 1.0 ✅
-- MRR = 1/2 = 0.5 ✅
-- nDCG@3 = 0.4982 ✅
-- Context Precision = 2/3 = 0.4 ✅
+**Hand-calculated verification** (relevant={a,b}, retrieved=[x,a,y,b,z] at k=3 — the top-3 window is [x,a,y], so only "a" is recovered):
+- Recall@3 = 1/2 = 0.5 ✅ (matches implementation)
+- Hit Rate@3 = 1.0 ✅ (matches implementation)
+- MRR = 1/2 = 0.5 ✅ (matches implementation)
+- nDCG@3 = 0.3869 ✅ (matches implementation)
+- Context Precision = 1/3 = 0.3333 ✅ (matches implementation)
+
+An earlier revision of this report stated "Recall@3 = 2/2 = 1.0" for this case. That was an arithmetic error: the second relevant chunk "b" sits at rank 4, outside k=3, so Recall@3 is 0.5 — not perfect. The same effect shows up on the real evaluation (see §2): macro Recall@3 is 0.50, never 1.0.
 
 **All metric implementations are mathematically correct.**
 
@@ -66,30 +68,34 @@ All metric implementations in `rag/evaluation/metrics.py` were verified against 
 - **Relevance Labels**: Manually curated (engineer-curated, not model-derived)
 - **Embedding**: sentence-transformers/all-MiniLM-L6-v2 (384-dim)
 
-### Top-K Comparison (Macro-averaged over ALL 20 queries)
+### Top-K Comparison (macro-averaged over ALL 20 queries)
+
+Source of truth: `rag/results/topk_sweep.json`, produced by re-running retrieval for every question at each K (`python rag/evaluation/topk_sweep.py`).
 
 | Top-K | Recall@K | Hit Rate@K | MRR | nDCG@K | Context Precision |
 |-------|----------|------------|-----|--------|-------------------|
 | 1 | 0.3750 | 0.4000 | 0.4000 | 0.4000 | 0.4000 |
 | 2 | 0.4250 | 0.4500 | 0.4250 | 0.4193 | 0.2500 |
-| 3 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.2000 |
+| 3 | **0.5000** | **0.5000** | **0.4417** | **0.4597** | **0.2000** |
 | 4 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.1500 |
-| 5 | **0.5000** | **0.5000** | **0.4417** | **0.4597** | **0.1200** |
+| 5 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.1200 |
 | 7 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.0857 |
 | 10 | 0.5000 | 0.5000 | 0.4417 | 0.4597 | 0.0600 |
+
+**Why macro recall tops out at 0.50 (and never reaches 1.0)**: 10 of the 20 evaluation questions intentionally have no ground-truth relevant chunk — they are the assignment's "no relevant context" cases, where the correct behaviour is to say the answer cannot be determined (e.g. "What is Acme's policy on pet insurance?"). Under the Recall@K definition used here, a question with zero relevant chunks scores 0.0 for every K (anything retrieved is irrelevant by construction), so the macro-average over all 20 questions is capped at 10/20 = 0.50 for every K. The other 10 questions contribute 12 relevant chunks in total, and all 12 are recovered within the top-3 — which is exactly why recall, hit rate, MRR and nDCG are flat from K=3 onward while context precision keeps falling.
 
 ### Key Findings
 
 | Top-K | Recall | Hit Rate | Context Precision | Notes |
 |-------|--------|----------|-------------------|-------|
 | 1 | 37.5% | 40% | 40% | Best precision, misses 62.5% of answers |
-| 3 | 50% | 50% | 20% | Recall saturates here |
-| **5** | **50%** | **50%** | **12%** | **Baseline (default)** |
-| 10 | 50% | 50% | 6% | No benefit over K=5 |
+| 3 | 50% | 50% | 20% | **Recommended default** — recall/hit/MRR/nDCG saturate here |
+| 5 | 50% | 50% | 12% | Shipped code default (current recorded eval run) |
+| 10 | 50% | 50% | 6% | No benefit over K=3 |
 
-**Finding**: Recall and Hit Rate saturate at top_k=3 (50%). All k ≥ 3 achieve identical recall (50%) and hit rate (50%). Context Precision decreases monotonically with K.
+**Finding**: Recall and Hit Rate saturate at top_k=3 (50%). All k ≥ 3 achieve identical recall (50%), hit rate (50%), MRR (0.4417) and nDCG (0.4597). Context Precision decreases monotonically with K.
 
-**Recommendation**: **Top-K=5 is the appropriate default**. It matches the original configuration and provides the best balance. Increasing K beyond 3 provides no recall/hit rate benefit but reduces context precision.
+**Recommendation**: **Top-K=3 is the recommended default.** It ties Top-K=5 on recall, hit rate, MRR and nDCG while achieving better context precision (0.20 vs 0.12) — increasing K beyond 3 buys nothing and only dilutes the context window. The shipped configuration still defaults to `RAG_TOP_K=5` and the recorded run in `rag/results/eval_summary.json` was executed at K=5; set `RAG_TOP_K=3` to adopt this recommendation.
 
 ---
 
@@ -205,7 +211,7 @@ RAG_EMBEDDING_MODEL: sentence-transformers/all-MiniLM-L6-v2
 RAG_EMBEDDING_DIM: 384
 RAG_CHUNK_SIZE: 500
 RAG_CHUNK_OVERLAP: 50
-RAG_TOP_K: 5
+RAG_TOP_K: 3          # recommendation of this report (shipped default is 5)
 RAG_RELEVANCE_THRESHOLD: 0.0
 RAG_CHROMA_PERSIST_DIR: rag/data/chroma
 RAG_COLLECTION_NAME: rag_documents
@@ -229,11 +235,10 @@ JUDGE_MAX_RETRIES: 2
 
 | Parameter | Value | Justification |
 |-----------|-------|---------------|
-| Top-K | 5 | Original default; no benefit to reducing |
+| Top-K | 3 | Ties K=5 on recall/hit/MRR/nDCG with better context precision (0.20 vs 0.12); see `rag/results/topk_sweep.json` |
 | Embedding | all-MiniLM-L6-v2 | Same quality as larger models, 2x faster/smaller |
 | Chunk Size | 500 | Default, no degradation vs alternatives |
 | Chunk Overlap | 50 | Standard 10% overlap |
-| Top-K | 5 | Original default; no benefit to reducing |
 
 ---
 
@@ -241,8 +246,8 @@ JUDGE_MAX_RETRIES: 2
 
 | Aspect | Status |
 |--------|--------|
-| Metric Validation | ✅ All formulas verified |
-| Top-K Optimization | ✅ K=5 is optimal (no benefit to reducing) |
+| Metric Validation | ✅ All formulas verified (corrected the earlier Recall@3 hand-check) |
+| Top-K Optimization | ✅ K=3 recommended (ties K=5 on recall/MRR/nDCG, better context precision) |
 | Embedding Comparison | ✅ MiniLM sufficient |
 | Chunking Analysis | ✅ No significant difference |
 | Latency Benchmarked | ✅ p50=31.6ms, p95=109ms |
@@ -251,7 +256,7 @@ JUDGE_MAX_RETRIES: 2
 | Tests | 53/53 passing |
 | Code Quality | mypy clean, black formatted |
 
-**Final Recommendation**: Use the default configuration (Top-K=5). No changes to the baseline configuration are needed - it is already optimal for this corpus.
+**Final Recommendation**: Use `RAG_TOP_K=3` — it matches K=5 on recall, hit rate, MRR and nDCG while improving context precision from 0.12 to 0.20. All other baseline settings (embedding model, chunking) remain unchanged and optimal for this corpus. Sweep evidence: `rag/results/topk_sweep.json` (runner: `rag/evaluation/topk_sweep.py`).
 
 ---
 
