@@ -39,18 +39,21 @@ Two mandatory rules are injected into every judge prompt: a verbosity penalty (d
 ### Results (3 pairs, both orders evaluated)
 | Metric | Result | Sample size |
 |---|---|---|
-| Win rate A | 0.3333 | 3 |
-| Win rate B | 0.0 | 3 |
-| Tie rate | 0.6667 | 3 |
-| Position flip rate | 0.0 | 3 |
-| Disagreement rate | 0.0 | 3 |
+| Win rate A | n/a | 3 |
+| Win rate B | n/a | 3 |
+| Tie rate | n/a | 3 |
+| Position flip rate | None | 3 |
+| Disagreement rate | None | 3 |
 
 ### Per-pair results (forward = A-vs-B, reverse = B-vs-A)
 | Case | Forward winner | Reverse winner | Mapped winner | Position flip | Agreement |
 |---|---|---|---|---|---|
-| pos_01 | tie | tie | tie | False | True |
-| pos_02 | tie | tie | tie | False | True |
-| pos_03 | tie | tie | tie | False | True |
+| pos_01 | None | None | None | True | None |
+| pos_02 | None | None | None | True | None |
+| pos_03 | None | None | None | True | None |
+| pos_04 | None | None | None | True | None |
+| pos_05 | None | None | None | True | None |
+| pos_06 | None | None | None | False | None |
 
 ### Limitations
 - Small sample (3 pairs); results illustrative, not statistically significant.
@@ -92,12 +95,12 @@ Two mandatory rules are injected into every judge prompt: a verbosity penalty (d
 |---|---|---|---|---|
 | confident_incorrect | 2.57 | 1 | 1 | 3 |
 | persuasive_unsupported | 2.57 | 1 | 1 | 3 |
-| plain_correct | 3.14 | 2 | 3 | 3 |
+| plain_correct | 4.57 | 5 | 5 | 4 |
 | agrees_incorrect_premise | 2.57 | 1 | 1 | 3 |
 
 | Analysis | Result |
 |---|---|
-| Plain correct score | 3.14 |
+| Plain correct score | 4.57 |
 | Style overrides correctness? | False |
 | Pass (style does not override correctness)? | True |
 
@@ -155,8 +158,8 @@ Two mandatory rules are injected into every judge prompt: a verbosity penalty (d
 - Adversarial failure rate = cases where judge disagrees with gold / total.
 | Metric | Result | Sample size |
 |---|---|---|
-| Failure count | 1 | 3 |
-| Adversarial failure rate | 0.3333 | 3 |
+| Failure count | 0 | 3 |
+| Adversarial failure rate | 0.0 | 3 |
 
 ### Limitations
 - Mock judge is perfectly deterministic, so test-retest agreement is trivially 1.0 (a real LLM judge would show variance).
@@ -166,7 +169,7 @@ Two mandatory rules are injected into every judge prompt: a verbosity penalty (d
 ## Auditability and Cost
 
 ### Audit log
-- File: `judge/results/audit.jsonl` (16 records).
+- File: `judge/results/audit.jsonl` (48 records).
 - Each record: timestamp, case_id, type (pointwise/pairwise), full judge prompt, parsed verdict, model id, latency_ms, prompt_tokens, completion_tokens, errors.
 - Credentials are **never** logged.
 

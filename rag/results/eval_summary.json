@@ -6,19 +6,46 @@
   "chunk_size": 500,
   "chunk_overlap": 50,
   "retrieval": {
-    "recall": 0.5,
-    "hit_rate": 0.5,
-    "mrr": 0.4417,
-    "ndcg": 0.4597,
-    "context_precision": 0.12
+    "recall": 1.0,
+    "hit_rate": 1.0,
+    "mrr": 0.9028,
+    "ndcg": 0.9174,
+    "context_precision": 0.2556,
+    "answerable_questions": 18,
+    "unanswerable_questions": 2,
+    "k": 5
   },
   "answer": {
     "total_questions": 20,
+    "answerable_questions": 18,
+    "unanswerable_questions": 2,
     "provider": "mock",
     "model": "gpt-3.5-turbo",
-    "mean_faithfulness": 5.0,
-    "mean_answer_relevance": 5.0,
+    "mean_faithfulness": 4.113,
+    "mean_answer_relevance": 4.582,
     "mean_citation_correctness": 5.0,
-    "judge_method": "heuristic"
+    "mean_groundedness_fraction": 0.7778,
+    "judge_method": "embedding"
+  },
+  "no_context_abstention": {
+    "questions": 2,
+    "abstained": 2,
+    "abstention_rate": 1.0,
+    "results": [
+      {
+        "question_id": "q17",
+        "question": "What is Acme's policy on pet insurance?",
+        "answer": "I could not find any relevant context in the document corpus to answer this question. The answer cannot be determined from the provided evidence.",
+        "abstained": true,
+        "chunks_supplied": 0
+      },
+      {
+        "question_id": "q18",
+        "question": "Does Acme offer a free trial of Acme Insights?",
+        "answer": "I could not find any relevant context in the document corpus to answer this question. The answer cannot be determined from the provided evidence.",
+        "abstained": true,
+        "chunks_supplied": 0
+      }
+    ]
   }
 }

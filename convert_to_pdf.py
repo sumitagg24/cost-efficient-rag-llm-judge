@@ -17,6 +17,25 @@ _ASCII_REPLACEMENTS = {
     "κ": "k",
 }
 
+# Box-drawing characters appear in the ASCII directory tree; Helvetica cannot
+# encode them, so degrade to plain ASCII art.
+_BOX_CHARS = {
+    "\u2502": "|",  # │
+    "\u2503": "|",
+    "\u2500": "-",  # ─
+    "\u2501": "-",
+    "\u251c": "|",  # ├
+    "\u2514": "|",  # └
+    "\u250c": "+",  # ┌
+    "\u2510": "+",  # ┐
+    "\u2518": "+",  # ┘
+    "\u2524": "+",  # ┤
+    "\u252c": "+",  # ┬
+    "\u2534": "+",  # ┴
+    "\u253c": "+",  # ┼
+}
+_ASCII_REPLACEMENTS.update(_BOX_CHARS)
+
 
 def _sanitize(text: str) -> str:
     for src, dst in _ASCII_REPLACEMENTS.items():
@@ -56,13 +75,21 @@ def _render_table(pdf: FPDF, block: list) -> None:
 
 def markdown_to_pdf():
     # Read the markdown content
-    with open("submission/FINAL_SUBMISSION.md", "r") as f:
+    with open("submission/FINAL_SUBMISSION.md", "r", encoding="utf-8") as f:
         content = f.read()
 
     # Simple text processing
     import re
 
-    text = re.sub(r"#{1,6}\s*", "", content)
+    # Figures are not embedded in this text-only PDF; keep a visible placeholder
+    # so the reader knows an image belongs here.
+    content = re.sub(
+        r"!\[([^\]]*)\]\(([^)]+)\)",
+        r"[Figure: \1 -- \2]",
+        content,
+    )
+
+    text = content
     text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
     text = re.sub(r"\*(.*?)\*", r"\1", text)
     text = re.sub(r"`([^`]+)`", r"\1", text)
@@ -92,7 +119,7 @@ def markdown_to_pdf():
     lines = text.split("\n")
     i = 0
     while i < len(lines):
-        line = lines[i].rstrip()
+        line = _sanitize(lines[i].rstrip())
         if line.startswith("|"):
             # Buffer consecutive pipe-table lines and render them as a table.
             block = []

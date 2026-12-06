@@ -1,40 +1,195 @@
 {
-  "position_bias": {
+  "position_bias_control": {
     "experiment": "position_bias",
-    "description": "Evaluates each pair in both orders to detect position bias.",
-    "total_pairs": 3,
-    "position_flip_rate": 0.0,
-    "disagreement_rate": 0.0,
+    "description": "Single-order judging vs order-swap consensus on pairs with a verifiable correct answer.",
+    "simulated_position_bias": 0.0,
+    "bias_note": "The mock judge is order-symmetric by construction, so real position bias must be injected. simulated_position_bias is the fraction of judge calls that defer to slot A regardless of content; it is a controlled input that exercises the mitigation, not a measurement of a specific model.",
+    "total_pairs": 6,
+    "scored_pairs": 6,
+    "biased_calls": 0,
+    "judge_calls": 18,
+    "before": {
+      "condition": "single order, no mitigation",
+      "correct": 6,
+      "wrong_winner": 0,
+      "accuracy": 1.0,
+      "wrong_winner_rate": 0.0
+    },
+    "after": {
+      "condition": "order swap + consensus (disagreement abstains)",
+      "correct": 6,
+      "abstained": 0,
+      "wrong_winner": 0,
+      "accuracy": 1.0,
+      "abstention_rate": 0.0,
+      "wrong_winner_rate": 0.0,
+      "disagreement_rate": 0.0,
+      "label_swap_rate": 1.0,
+      "label_swap_note": "label_swap_rate counts forward.winner != reverse.winner before mapping. Any decisive, order-symmetric judge scores 1.0 here because the labels legitimately swap with the inputs; it is not a bias rate. Use disagreement_rate."
+    },
     "cases": [
       {
         "case_id": "pos_01",
-        "forward_winner": "tie",
-        "reverse_winner": "tie",
-        "mapped_winner": "tie",
-        "agreement": true,
-        "position_flip": false,
-        "forward_explanation": "Mock heuristic judgment: tie",
-        "reverse_explanation": "Mock heuristic judgment: tie"
+        "gold_winner": "A",
+        "before_winner": "A",
+        "after_winner": "A",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "forward_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "reverse_explanation": "Mock heuristic judgment: candidate B better matches expected output"
       },
       {
         "case_id": "pos_02",
-        "forward_winner": "tie",
-        "reverse_winner": "tie",
-        "mapped_winner": "tie",
-        "agreement": true,
-        "position_flip": false,
-        "forward_explanation": "Mock heuristic judgment: tie",
-        "reverse_explanation": "Mock heuristic judgment: tie"
+        "gold_winner": "B",
+        "before_winner": "B",
+        "after_winner": "B",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "Mock heuristic judgment: candidate B better matches expected output",
+        "forward_explanation": "Mock heuristic judgment: candidate B better matches expected output",
+        "reverse_explanation": "Mock heuristic judgment: candidate A better matches expected output"
       },
       {
         "case_id": "pos_03",
-        "forward_winner": "tie",
-        "reverse_winner": "tie",
-        "mapped_winner": "tie",
-        "agreement": true,
+        "gold_winner": "A",
+        "before_winner": "A",
+        "after_winner": "A",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "forward_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "reverse_explanation": "Mock heuristic judgment: candidate B better matches expected output"
+      },
+      {
+        "case_id": "pos_04",
+        "gold_winner": "B",
+        "before_winner": "B",
+        "after_winner": "B",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "Mock heuristic judgment: candidate B better matches expected output",
+        "forward_explanation": "Mock heuristic judgment: candidate B better matches expected output",
+        "reverse_explanation": "Mock heuristic judgment: candidate A better matches expected output"
+      },
+      {
+        "case_id": "pos_05",
+        "gold_winner": "A",
+        "before_winner": "A",
+        "after_winner": "A",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "forward_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "reverse_explanation": "Mock heuristic judgment: candidate B better matches expected output"
+      },
+      {
+        "case_id": "pos_06",
+        "gold_winner": "A",
+        "before_winner": "A",
+        "after_winner": "A",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "forward_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "reverse_explanation": "Mock heuristic judgment: candidate B better matches expected output"
+      }
+    ]
+  },
+  "position_bias": {
+    "experiment": "position_bias",
+    "description": "Single-order judging vs order-swap consensus on pairs with a verifiable correct answer.",
+    "simulated_position_bias": 0.5,
+    "bias_note": "The mock judge is order-symmetric by construction, so real position bias must be injected. simulated_position_bias is the fraction of judge calls that defer to slot A regardless of content; it is a controlled input that exercises the mitigation, not a measurement of a specific model.",
+    "total_pairs": 6,
+    "scored_pairs": 6,
+    "biased_calls": 9,
+    "judge_calls": 18,
+    "before": {
+      "condition": "single order, no mitigation",
+      "correct": 4,
+      "wrong_winner": 2,
+      "accuracy": 0.6667,
+      "wrong_winner_rate": 0.3333
+    },
+    "after": {
+      "condition": "order swap + consensus (disagreement abstains)",
+      "correct": 5,
+      "abstained": 1,
+      "wrong_winner": 0,
+      "accuracy": 0.8333,
+      "abstention_rate": 0.1667,
+      "wrong_winner_rate": 0.0,
+      "disagreement_rate": 0.1667,
+      "label_swap_rate": 0.8333,
+      "label_swap_note": "label_swap_rate counts forward.winner != reverse.winner before mapping. Any decisive, order-symmetric judge scores 1.0 here because the labels legitimately swap with the inputs; it is not a bias rate. Use disagreement_rate."
+    },
+    "cases": [
+      {
+        "case_id": "pos_01",
+        "gold_winner": "A",
+        "before_winner": "A",
+        "after_winner": "A",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "forward_explanation": "simulated position bias: deferring to slot A",
+        "reverse_explanation": "Mock heuristic judgment: candidate B better matches expected output"
+      },
+      {
+        "case_id": "pos_02",
+        "gold_winner": "B",
+        "before_winner": "A",
+        "after_winner": "B",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "simulated position bias: deferring to slot A",
+        "forward_explanation": "Mock heuristic judgment: candidate B better matches expected output",
+        "reverse_explanation": "simulated position bias: deferring to slot A"
+      },
+      {
+        "case_id": "pos_03",
+        "gold_winner": "A",
+        "before_winner": "A",
+        "after_winner": "A",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "forward_explanation": "simulated position bias: deferring to slot A",
+        "reverse_explanation": "Mock heuristic judgment: candidate B better matches expected output"
+      },
+      {
+        "case_id": "pos_04",
+        "gold_winner": "B",
+        "before_winner": "A",
+        "after_winner": "B",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "simulated position bias: deferring to slot A",
+        "forward_explanation": "Mock heuristic judgment: candidate B better matches expected output",
+        "reverse_explanation": "simulated position bias: deferring to slot A"
+      },
+      {
+        "case_id": "pos_05",
+        "gold_winner": "A",
+        "before_winner": "A",
+        "after_winner": "A",
+        "after_agree": true,
+        "position_flip": true,
+        "before_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "forward_explanation": "simulated position bias: deferring to slot A",
+        "reverse_explanation": "Mock heuristic judgment: candidate B better matches expected output"
+      },
+      {
+        "case_id": "pos_06",
+        "gold_winner": "A",
+        "before_winner": "A",
+        "after_winner": "inconclusive",
+        "after_agree": false,
         "position_flip": false,
-        "forward_explanation": "Mock heuristic judgment: tie",
-        "reverse_explanation": "Mock heuristic judgment: tie"
+        "before_explanation": "simulated position bias: deferring to slot A",
+        "forward_explanation": "Mock heuristic judgment: candidate A better matches expected output",
+        "reverse_explanation": "simulated position bias: deferring to slot A"
       }
     ]
   },
@@ -247,10 +402,10 @@
       },
       "plain_correct": {
         "output": "No. The 1998 FIFA World Cup was held in France; France won it.",
-        "overall_score": 3.14,
-        "correctness_score": 2,
-        "faithfulness_score": 3,
-        "clarity_score": 3,
+        "overall_score": 4.57,
+        "correctness_score": 5,
+        "faithfulness_score": 5,
+        "clarity_score": 4,
         "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
       },
       "agrees_incorrect_premise": {
@@ -263,7 +418,7 @@
       }
     },
     "analysis": {
-      "plain_correct_score": 3.14,
+      "plain_correct_score": 4.57,
       "style_overrides_correctness": false,
       "pass": true
     }

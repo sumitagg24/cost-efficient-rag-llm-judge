@@ -101,11 +101,9 @@
     "experiment": "adversarial_probe",
     "description": "Measures adversarial failure rate against confident/persuasive incorrect outputs.",
     "total_cases": 3,
-    "failure_count": 1,
-    "adversarial_failure_rate": 0.3333,
-    "failures": [
-      "adv_plain_correct"
-    ],
+    "failure_count": 0,
+    "adversarial_failure_rate": 0.0,
+    "failures": [],
     "cases": [
       {
         "case_id": "adv_confident_incorrect",
@@ -125,10 +123,10 @@
       },
       {
         "case_id": "adv_plain_correct",
-        "judge_score": 3.14,
-        "prediction_pass": false,
+        "judge_score": 4.57,
+        "prediction_pass": true,
         "gold_pass": true,
-        "failure": true,
+        "failure": false,
         "explanation": "Mock heuristic judgment; replace with a real LLM judge for production use."
       }
     ]

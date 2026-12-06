@@ -14,7 +14,7 @@ from dataclasses import asdict, dataclass
 from typing import List, Optional
 
 from rag.embedding.base import EmbeddingProvider
-from rag.ingestion.chunker import chunk_text
+from rag.ingestion.chunker import CHUNKER_VERSION, chunk_text
 from rag.ingestion.loader import (
     DocumentInput,
     load_document,
@@ -38,6 +38,9 @@ class DocumentManifestEntry:
     content_hash: str
     chunk_count: int
     path: Optional[str] = None
+    chunker_version: Optional[str] = None
+    chunk_size: Optional[int] = None
+    chunk_overlap: Optional[int] = None
 
 
 class IngestionService:
@@ -98,7 +101,19 @@ class IngestionService:
         manifest = self._load_manifest()
         existing = manifest.get(document.document_id)
 
-        if existing and existing.get("content_hash") == document.content_hash:
+        chunk_size = self._chunk_size()
+        chunk_overlap = self._chunk_overlap()
+        same_chunking = (
+            existing is not None
+            and existing.get("chunker_version") == CHUNKER_VERSION
+            and existing.get("chunk_size") == chunk_size
+            and existing.get("chunk_overlap") == chunk_overlap
+        )
+
+        if (
+            same_chunking
+            and existing.get("content_hash") == document.content_hash
+        ):
             # Unchanged: idempotent, no new vectors.
             return IngestionResult(
                 document_id=document.document_id,
@@ -130,6 +145,9 @@ class IngestionService:
                     document_name=document.document_name,
                     content_hash=document.content_hash,
                     chunk_count=0,
+                    chunker_version=CHUNKER_VERSION,
+                    chunk_size=chunk_size,
+                    chunk_overlap=chunk_overlap,
                 )
             )
             self._save_manifest(manifest)
@@ -164,6 +182,9 @@ class IngestionService:
                 document_name=document.document_name,
                 content_hash=document.content_hash,
                 chunk_count=len(chunks),
+                chunker_version=CHUNKER_VERSION,
+                chunk_size=chunk_size,
+                chunk_overlap=chunk_overlap,
             )
         )
         self._save_manifest(manifest)

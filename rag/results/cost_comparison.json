@@ -5,52 +5,96 @@
     "bytes_per_vector_raw": 1536,
     "metadata_bytes_per_vector_estimate": 512,
     "total_bytes_per_vector_estimate": 2048,
-    "replication": {
-      "self_hosted": "single node, no replication (development/low-cost).",
-      "managed": "3x replica factor typical for managed HA."
-    },
+    "hours_per_month": 730,
+    "region": "us-east-1 equivalent list prices; no committed-use or spot discounts.",
+    "query_volume": "Assumed low: ~10K queries/day. Query cost is excluded from both sides because the self-hosted side has no per-query charge and the managed entry tier includes a read-unit allowance. This is the 'lightly queried' scenario the brief describes.",
     "self_hosted": {
-      "instance": "General-purpose cloud VM, 4 vCPU / 16 GB RAM.",
+      "instance": "1x general-purpose cloud VM, 4 vCPU / 16 GB RAM.",
+      "instance_cost_per_hour_usd": 0.08,
       "storage_type": "General-purpose SSD (gp3-equivalent).",
       "storage_cost_per_gb_month_usd": 0.08,
-      "instance_cost_per_hour_usd": 0.08,
-      "backup_cost_per_gb_month_usd": 0.05
+      "snapshot_cost_per_gb_month_usd": 0.05,
+      "replication": "single node, no HA replica."
     },
     "managed": {
-      "tier": "Starter / entry managed tier (representative).",
+      "tier": "Pod-based managed tier, always-on (representative pricing).",
+      "pod_cost_per_hour_usd": 0.096,
+      "pod_vectors_capacity": 1000000,
+      "replicas": 2,
       "storage_cost_per_gb_month_usd": 0.25,
-      "index_read_write_units": "included up to tier limits; overage estimate applied.",
-      "backup_included": "1-day point-in-time restore included at entry tier."
+      "storage_included_gb_per_pod": 5.0,
+      "replication": "2 replicas for availability (minimum practical HA)."
+    },
+    "ops_labor": {
+      "fully_loaded_monthly_usd_per_fte": 12000,
+      "fraction_of_fte_self_hosted": 0.08,
+      "note": "Self-hosting needs patching, upgrades, backups and on-call. Charged at 0.08 FTE (~1 day/month) only on the self-hosted side; managed pricing already embeds the provider's operations."
     }
   },
-  "calculations_note": "Analytical estimates only. Storage = vectors * dim * 4 bytes + metadata overhead. Self-hosted includes a 4vCPU/16GB VM (730 h/mo), SSD storage and snapshots. Managed uses 3x replication and a premium per-GB rate. Real pricing varies by provider, region and tier.",
+  "columns": {
+    "self_hosted_infra_usd_per_month": "VM + SSD + snapshots, no ops labor.",
+    "self_hosted_tco_usd_per_month": "infra + 0.08 FTE ops labor.",
+    "managed_estimate_usd_per_month": "always-on pods x replicas + storage beyond the included allowance."
+  },
+  "calculations_note": "Storage = vectors x dim x 4 bytes + 512 B metadata per vector. Managed cost = ceil(vectors / 1M) pods x 2 replicas x $0.096/h x 730 h, plus $0.25/GB for storage above 5 GB per pod. Self-hosted cost = 1 VM at $0.08/h x 730 h + $0.08/GB SSD + $0.05/GB snapshot. TCO adds 0.08 FTE at $12,000/mo to the self-hosted side only.",
+  "headline": "On infrastructure alone the self-hosted index is cheaper at every size modelled, and the absolute gap grows with the index because managed capacity is added a whole pod at a time. Once operations labour is priced in, the self-hosted advantage at 100K vectors disappears -- that is the honest crossover point, and the reason to stay on a managed service while the corpus is small.",
   "rows": [
     {
       "vectors": 100000,
       "raw_vector_gb": 0.143,
       "estimated_storage_gb_with_metadata": 0.191,
-      "managed_storage_gb_3x_replica": 0.572,
-      "self_hosted_estimate_usd_per_month": 58.42,
-      "managed_estimate_usd_per_month": 0.14,
-      "cheaper": "managed"
+      "managed_pods": 1,
+      "managed_replicas": 2,
+      "managed_compute_usd_per_month": 140.16,
+      "managed_storage_usd_per_month": 0.0,
+      "managed_estimate_usd_per_month": 140.16,
+      "self_hosted_instance_usd_per_month": 58.4,
+      "self_hosted_storage_usd_per_month": 0.02,
+      "self_hosted_infra_usd_per_month": 58.42,
+      "self_hosted_ops_labor_usd_per_month": 960.0,
+      "self_hosted_tco_usd_per_month": 1018.42,
+      "infra_saving_usd_per_month": 81.74,
+      "tco_saving_usd_per_month": -878.26,
+      "cheaper_on_infra": "self_hosted",
+      "cheaper_on_tco": "managed"
     },
     {
       "vectors": 1000000,
       "raw_vector_gb": 1.431,
       "estimated_storage_gb_with_metadata": 1.907,
-      "managed_storage_gb_3x_replica": 5.722,
-      "self_hosted_estimate_usd_per_month": 58.65,
-      "managed_estimate_usd_per_month": 1.43,
-      "cheaper": "managed"
+      "managed_pods": 1,
+      "managed_replicas": 2,
+      "managed_compute_usd_per_month": 140.16,
+      "managed_storage_usd_per_month": 0.0,
+      "managed_estimate_usd_per_month": 140.16,
+      "self_hosted_instance_usd_per_month": 58.4,
+      "self_hosted_storage_usd_per_month": 0.25,
+      "self_hosted_infra_usd_per_month": 58.65,
+      "self_hosted_ops_labor_usd_per_month": 960.0,
+      "self_hosted_tco_usd_per_month": 1018.65,
+      "infra_saving_usd_per_month": 81.51,
+      "tco_saving_usd_per_month": -878.49,
+      "cheaper_on_infra": "self_hosted",
+      "cheaper_on_tco": "managed"
     },
     {
       "vectors": 10000000,
       "raw_vector_gb": 14.305,
       "estimated_storage_gb_with_metadata": 19.073,
-      "managed_storage_gb_3x_replica": 57.22,
-      "self_hosted_estimate_usd_per_month": 60.88,
-      "managed_estimate_usd_per_month": 14.31,
-      "cheaper": "managed"
+      "managed_pods": 10,
+      "managed_replicas": 2,
+      "managed_compute_usd_per_month": 1401.6,
+      "managed_storage_usd_per_month": 0.0,
+      "managed_estimate_usd_per_month": 1401.6,
+      "self_hosted_instance_usd_per_month": 58.4,
+      "self_hosted_storage_usd_per_month": 2.48,
+      "self_hosted_infra_usd_per_month": 60.88,
+      "self_hosted_ops_labor_usd_per_month": 960.0,
+      "self_hosted_tco_usd_per_month": 1020.88,
+      "infra_saving_usd_per_month": 1340.72,
+      "tco_saving_usd_per_month": 380.72,
+      "cheaper_on_infra": "self_hosted",
+      "cheaper_on_tco": "self_hosted"
     }
   ]
 }

@@ -8,11 +8,15 @@ from docx import Document
 from docx.shared import Inches, Pt, RGBColor
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml.ns import qn
+import os
 import re
+
+# Markdown image paths are relative to submission/, so resolve them there.
+BASE_DIR = 'submission'
 
 def convert_md_to_docx():
     # Read the markdown file
-    with open('submission/FINAL_SUBMISSION.md', 'r') as f:
+    with open('submission/FINAL_SUBMISSION.md', 'r', encoding='utf-8') as f:
         md_content = f.read()
     
     # Create document
@@ -41,6 +45,16 @@ def convert_md_to_docx():
         elif element.name == 'h4':
             doc.add_heading(element.get_text(), level=4)
         elif element.name == 'p':
+            img = element.find('img')
+            if img is not None and img.get('src'):
+                src = img['src']
+                path = src if os.path.isabs(src) else os.path.join(BASE_DIR, src)
+                if os.path.exists(path):
+                    doc.add_picture(path, width=Inches(6.3))
+                    doc.paragraphs[-1].alignment = WD_ALIGN_PARAGRAPH.CENTER
+                else:
+                    doc.add_paragraph(f'[missing image: {src}]')
+                return
             text = element.get_text()
             if text.strip():
                 p = doc.add_paragraph(text)

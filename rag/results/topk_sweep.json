@@ -6,66 +6,68 @@
   "chunk_overlap": 50,
   "threshold": 0.0,
   "total_questions": 20,
-  "questions_without_ground_truth": 10,
-  "ground_truth_note": "10/20 evaluation questions intentionally have no ground-truth relevant chunk (the 'no relevant context' handling cases). For those questions recall is 0.0 by definition whenever anything is retrieved, which caps macro-averaged recall at 0.5 for every K.",
-  "recommended_top_k": 3,
-  "recommendation_rationale": "K=3 ties the larger K values on recall, hit rate, MRR and nDCG while retrieving fewer irrelevant chunks, so it has the best context precision among the saturating K values.",
+  "answerable_questions": 18,
+  "questions_without_ground_truth": 2,
+  "ground_truth_note": "2/20 evaluation questions intentionally have no ground-truth relevant chunk (the 'no relevant context' cases). They are excluded from the retrieval averages below, which are therefore computed over 18 answerable questions, and are scored separately by the no-context abstention check.",
+  "recommended_top_k": 4,
+  "shipped_top_k": 5,
+  "recommendation_rationale": "K=4 is the smallest K at which recall, hit rate, MRR and nDCG all saturate, and it has the best context precision among those saturating values, so it is the minimum-sufficient K. The application ships settings.top_k=5, one chunk above that knee: the extra slot is a margin for questions whose answer spans two adjacent chunks. Retrieval quality is flat between K=4 and K=5 (identical recall, hit rate, MRR and nDCG), so the only cost of that margin is context precision (0.3194 -> 0.2556) because of the extra distractor chunk. Every answer-quality number reported alongside this sweep was measured at the shipped K=5.",
   "sweep": [
     {
       "top_k": 1,
-      "recall": 0.375,
-      "hit_rate": 0.4,
-      "mrr": 0.4,
-      "ndcg": 0.4,
-      "context_precision": 0.4
+      "recall": 0.7222,
+      "hit_rate": 0.8333,
+      "mrr": 0.8333,
+      "ndcg": 0.8333,
+      "context_precision": 0.8333
     },
     {
       "top_k": 2,
-      "recall": 0.425,
-      "hit_rate": 0.45,
-      "mrr": 0.425,
-      "ndcg": 0.4193,
-      "context_precision": 0.25
+      "recall": 0.8333,
+      "hit_rate": 0.9444,
+      "mrr": 0.8889,
+      "ndcg": 0.8254,
+      "context_precision": 0.5
     },
     {
       "top_k": 3,
-      "recall": 0.5,
-      "hit_rate": 0.5,
-      "mrr": 0.4417,
-      "ndcg": 0.4597,
-      "context_precision": 0.2
+      "recall": 0.9444,
+      "hit_rate": 0.9444,
+      "mrr": 0.8889,
+      "ndcg": 0.8935,
+      "context_precision": 0.4074
     },
     {
       "top_k": 4,
-      "recall": 0.5,
-      "hit_rate": 0.5,
-      "mrr": 0.4417,
-      "ndcg": 0.4597,
-      "context_precision": 0.15
+      "recall": 1.0,
+      "hit_rate": 1.0,
+      "mrr": 0.9028,
+      "ndcg": 0.9174,
+      "context_precision": 0.3194
     },
     {
       "top_k": 5,
-      "recall": 0.5,
-      "hit_rate": 0.5,
-      "mrr": 0.4417,
-      "ndcg": 0.4597,
-      "context_precision": 0.12
+      "recall": 1.0,
+      "hit_rate": 1.0,
+      "mrr": 0.9028,
+      "ndcg": 0.9174,
+      "context_precision": 0.2556
     },
     {
       "top_k": 7,
-      "recall": 0.5,
-      "hit_rate": 0.5,
-      "mrr": 0.4417,
-      "ndcg": 0.4597,
-      "context_precision": 0.0857
+      "recall": 1.0,
+      "hit_rate": 1.0,
+      "mrr": 0.9028,
+      "ndcg": 0.9174,
+      "context_precision": 0.1826
     },
     {
       "top_k": 10,
-      "recall": 0.5,
-      "hit_rate": 0.5,
-      "mrr": 0.4417,
-      "ndcg": 0.4597,
-      "context_precision": 0.06
+      "recall": 1.0,
+      "hit_rate": 1.0,
+      "mrr": 0.9028,
+      "ndcg": 0.9174,
+      "context_precision": 0.1278
     }
   ]
 }

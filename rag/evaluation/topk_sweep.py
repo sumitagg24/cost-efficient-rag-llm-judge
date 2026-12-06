@@ -68,6 +68,13 @@ def run(k_values: List[int] = K_VALUES, threshold: float = 0.0) -> dict:
                     entry["question"], top_k=k, threshold=threshold
                 )
                 relevant_ids = _ground_truth_chunk_ids(corpus_chunks, entry)
+                if not relevant_ids:
+                    # Unanswerable case: retrieval metrics are undefined here
+                    # (recall against an empty relevance set is 0 by
+                    # convention, not a retrieval failure). These questions are
+                    # scored by the no-context abstention check instead, and
+                    # excluded so this sweep and eval_summary agree.
+                    continue
                 retrieved_ids = [c.chunk_id for c in retrieval.chunks]
                 per_question[k].append(
                     compute_query_metrics(
@@ -93,6 +100,8 @@ def run(k_values: List[int] = K_VALUES, threshold: float = 0.0) -> dict:
     best_recall = max(row["recall"] for row in rows)
     saturating = [row for row in rows if row["recall"] == best_recall]
     recommended = min(saturating, key=lambda row: row["top_k"])
+    recommended_row = next(r for r in rows if r["top_k"] == recommended["top_k"])
+    shipped_row = next((r for r in rows if r["top_k"] == configured_top_k), None)
 
     summary = {
         "method": "exact re-retrieval per K against curated relevance labels",
@@ -102,21 +111,38 @@ def run(k_values: List[int] = K_VALUES, threshold: float = 0.0) -> dict:
         "chunk_overlap": settings.chunk_overlap,
         "threshold": threshold,
         "total_questions": len(questions),
+        "answerable_questions": len(questions) - no_ground_truth,
         "questions_without_ground_truth": no_ground_truth,
         "ground_truth_note": (
             f"{no_ground_truth}/{len(questions)} evaluation questions "
             "intentionally have no ground-truth relevant chunk (the "
-            "'no relevant context' handling cases). For those questions recall "
-            "is 0.0 by definition whenever anything is retrieved, which caps "
-            "macro-averaged recall at "
-            f"{round((len(questions) - no_ground_truth) / len(questions), 4)} "
-            "for every K."
+            "'no relevant context' cases). They are excluded from the "
+            "retrieval averages below, which are therefore computed over "
+            f"{len(questions) - no_ground_truth} answerable questions, and are "
+            "scored separately by the no-context abstention check."
         ),
         "recommended_top_k": recommended["top_k"],
+        "shipped_top_k": configured_top_k,
         "recommendation_rationale": (
-            f"K={recommended['top_k']} ties the larger K values on recall, "
-            "hit rate, MRR and nDCG while retrieving fewer irrelevant chunks, "
-            "so it has the best context precision among the saturating K values."
+            f"K={recommended['top_k']} is the smallest K at which recall, hit "
+            "rate, MRR and nDCG all saturate, and it has the best context "
+            "precision among those saturating values, so it is the "
+            "minimum-sufficient K. The application ships "
+            f"settings.top_k={configured_top_k}, one chunk above that knee: the "
+            "extra slot is a margin for questions whose answer spans two "
+            "adjacent chunks. Retrieval quality is flat between "
+            f"K={recommended['top_k']} and K={configured_top_k} (identical "
+            "recall, hit rate, MRR and nDCG), so the only cost of that margin "
+            "is context precision"
+            + (
+                f" ({recommended_row['context_precision']:.4f} -> "
+                f"{shipped_row['context_precision']:.4f}) because of the extra "
+                "distractor chunk."
+                if shipped_row
+                else "."
+            )
+            + " Every answer-quality number reported alongside this sweep was "
+            f"measured at the shipped K={configured_top_k}."
         ),
         "sweep": rows,
     }

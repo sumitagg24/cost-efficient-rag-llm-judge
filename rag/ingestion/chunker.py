@@ -12,6 +12,11 @@ import re
 from dataclasses import dataclass
 from typing import List, Optional
 
+# Bump whenever the chunking algorithm changes.  Ingestion records this in the
+# manifest so re-ingesting with a new chunker cannot silently keep stale
+# vectors (content hashes alone only detect source-document edits).
+CHUNKER_VERSION = "2"
+
 
 @dataclass
 class Chunk:
@@ -52,12 +57,72 @@ def _document_page(chunk_text: str, pages: List[dict]) -> Optional[int]:
     return best_page if best_score > 0 else None
 
 
+# Lines that start a new structural unit: markdown headings, bullets,
+# numbered list items and table rows.  These are treated as hard boundaries so
+# a heading or bullet is never glued onto the middle of the previous sentence.
+_STRUCTURAL_RE = re.compile(r"^\s*(#{1,6}\s|[-*\u2022+]\s|\d+[.)]\s|\|)")
+
+
 def _split_sentences(text: str) -> List[str]:
-    """Naive sentence splitter that keeps sentence-ending punctuation."""
-    # Split on sentence-ending punctuation followed by whitespace/EOL.
-    parts = re.split(r"(?<=[.!?])\s+", text.strip())
-    sentences = [p.strip() for p in parts if p.strip()]
-    return sentences
+    """Split into sentence-sized units while respecting document structure.
+
+    Blank lines, markdown headings, bullets, numbered items and table rows are
+    hard boundaries; inside a paragraph we split on sentence-ending
+    punctuation.  This keeps chunk boundaries on natural text boundaries
+    instead of slicing through a heading or a list item.
+    """
+    units: List[str] = []
+    paragraph: List[str] = []
+
+    def _flush_paragraph() -> None:
+        if not paragraph:
+            return
+        joined = " ".join(paragraph).strip()
+        paragraph.clear()
+        if not joined:
+            return
+        for part in re.split(r"(?<=[.!?])\s+", joined):
+            part = part.strip()
+            if part:
+                units.append(part)
+
+    normalised = text.replace("\r\n", "\n").replace("\r", "\n")
+    for raw_line in normalised.split("\n"):
+        line = raw_line.strip()
+        if not line:
+            _flush_paragraph()
+            continue
+        if _STRUCTURAL_RE.match(line):
+            _flush_paragraph()
+            units.append(line)
+            continue
+        paragraph.append(line)
+
+    _flush_paragraph()
+    return units
+
+
+def _split_long_unit(unit: str, max_len: int) -> List[str]:
+    """Break an over-long unit at whitespace so no word is ever cut.
+
+    Returns one or more pieces each at most ``max_len`` characters, except when
+    a single word is itself longer than ``max_len`` (nothing sensible to do).
+    """
+    if len(unit) <= max_len:
+        return [unit]
+    pieces: List[str] = []
+    remaining = unit
+    while len(remaining) > max_len:
+        cut = remaining.rfind(" ", 0, max_len + 1)
+        if cut <= 0:
+            cut = max_len
+        head = remaining[:cut].strip()
+        if head:
+            pieces.append(head)
+        remaining = remaining[cut:].strip()
+    if remaining:
+        pieces.append(remaining)
+    return [p for p in pieces if p]
 
 
 def _chunk_id(document_id: str, chunk_index: int, content: str) -> str:
@@ -82,9 +147,8 @@ def chunk_text(
     text:
         Source text to chunk.
     chunk_size:
-        Soft maximum characters per chunk.  A single sentence longer than
-        ``chunk_size`` is still emitted as its own chunk (it cannot be split
-        without breaking a sentence).
+        Soft maximum characters per chunk.  A unit longer than ``chunk_size``
+        is broken at whitespace boundaries so chunks never cut through a word.
     chunk_overlap:
         Characters carried from the end of one chunk to the start of the next.
     pages:
@@ -135,25 +199,31 @@ def chunk_text(
         )
         index += 1
 
-    for sentence in sentences:
-        sentence = sentence.strip()
-        if not sentence:
-            continue
-        if current and len(current) + 1 + len(sentence) <= chunk_size:
-            current = f"{current} {sentence}"
-        else:
+    for unit in sentences:
+        for piece in _split_long_unit(unit, chunk_size):
+            if current and len(current) + 1 + len(piece) <= chunk_size:
+                current = f"{current} {piece}"
+                continue
+
             # Emit the current chunk first.
             if current:
                 _emit(current)
-            # Begin a new chunk, seeded with the overlap tail of the previous.
-            overlap_tail = current[-chunk_overlap:] if chunk_overlap and current else ""
-            current = f"{overlap_tail} {sentence}".strip()
-            # If one sentence alone exceeds chunk_size, emit the portion that
-            # fits and keep the remainder for the next chunk so we never drop
-            # text, while still respecting the size bound as much as possible.
+
+            # Seed the new chunk with as much of the previous tail as fits,
+            # starting on a word boundary so overlap never begins mid-word.
+            overlap_tail = ""
+            if chunk_overlap and current:
+                room = max(0, chunk_size - len(piece) - 1)
+                take = min(chunk_overlap, room, len(current))
+                if take > 0:
+                    tail = current[-take:]
+                    if " " in tail and not tail.startswith(" "):
+                        tail = tail[tail.index(" ") + 1 :]
+                    overlap_tail = tail.strip()
+
+            current = f"{overlap_tail} {piece}".strip() if overlap_tail else piece
             if len(current) > chunk_size:
-                _emit(current[:chunk_size])
-                current = current[chunk_size:]
+                current = piece
 
     if current:
         _emit(current)

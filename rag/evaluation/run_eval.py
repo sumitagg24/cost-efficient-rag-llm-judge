@@ -14,7 +14,9 @@ Outputs:
 from __future__ import annotations
 
 import json
+import math
 import os
+import re
 import sys
 from typing import List, Optional
 
@@ -59,19 +61,45 @@ def _ingest_corpus(service: IngestionService) -> None:
             print(f"[warn] skipping {filename}: {exc}")
 
 
+def _normalise_whitespace(text: str) -> str:
+    return re.sub(r"\s+", " ", text or "").strip().lower()
+
+
+def _token_overlap(snippet: str, content: str) -> float:
+    """Fraction of snippet content words present in the chunk.
+
+    Used only as a fallback when a snippet spans a chunk boundary, so a
+    curated label is never silently dropped just because chunking moved a
+    sentence break.
+    """
+    words = [w for w in re.findall(r"[a-z0-9]+", snippet.lower()) if len(w) > 2]
+    if not words:
+        return 0.0
+    unique = set(words)
+    content_words = set(re.findall(r"[a-z0-9]+", content.lower()))
+    return sum(1 for w in unique if w in content_words) / len(unique)
+
+
 def _ground_truth_chunk_ids(chunks, question_entry: dict) -> List[str]:
-    """Match curated labels to actual chunk ids by document + snippet."""
+    """Match curated labels to actual chunk ids by document + snippet.
+
+    Matching is whitespace-insensitive and falls back to token overlap (>=0.6)
+    so labels whose snippet crosses a chunk boundary still resolve.
+    """
     relevant_entries = question_entry.get("relevant", []) or []
     gt: List[str] = []
     for entry in relevant_entries:
         doc_name = entry.get("document_name")
-        snippet = (entry.get("snippet") or "").strip().lower()
+        snippet = _normalise_whitespace(entry.get("snippet") or "")
+        if not snippet:
+            continue
         for chunk in chunks:
             if chunk.document_name != doc_name:
                 continue
-            if snippet and snippet in chunk.content.lower():
-                if chunk.chunk_id not in gt:
-                    gt.append(chunk.chunk_id)
+            content = _normalise_whitespace(chunk.content)
+            matched = snippet in content or _token_overlap(snippet, content) >= 0.6
+            if matched and chunk.chunk_id not in gt:
+                gt.append(chunk.chunk_id)
     return gt
 
 
@@ -104,46 +132,97 @@ def build_corpus_chunks() -> List[Chunk]:
     return corpus_chunks
 
 
-def _answer_judge(question: str, answer: str, chunks, provider) -> dict:
-    """Evaluate answer groundedness/faithfulness/relevance/citation correctness.
+def _cosine(a: List[float], b: List[float]) -> float:
+    dot = sum(x * y for x, y in zip(a, b))
+    na = math.sqrt(sum(x * x for x in a))
+    nb = math.sqrt(sum(y * y for y in b))
+    return dot / (na * nb) if na and nb else 0.0
 
-    Uses the configured LLM as judge when available; otherwise returns a
-    deterministic heuristic assessment clearly marked as heuristic.
+
+def _answer_sentences(answer: str) -> List[str]:
+    parts = re.split(r"(?<=[.!?])\s+", (answer or "").strip())
+    return [p.strip() for p in parts if len(p.strip()) >= 12]
+
+
+def _answer_judge(question: str, answer: str, chunks, embedder) -> dict:
+    """Measure answer quality instead of asserting it.
+
+    All three signals are computed from embeddings, so the score is
+    reproducible and independent of keyword lists:
+
+    * faithfulness / groundedness: for each answer sentence, the maximum
+      cosine similarity to any supplied chunk.  A sentence counts as grounded
+      at >= 0.5; faithfulness is the grounded fraction mapped to 1-5.
+    * answer relevance: cosine similarity between question and answer.
+    * citation correctness: fraction of ``[n]`` markers that point at a chunk
+      that was actually supplied (0 when the answer cites nothing).
     """
     if not chunks:
+        text = answer.lower()
+        refused = any(
+            marker in text
+            for marker in (
+                "cannot be determined",
+                "could not find",
+                "no relevant context",
+                "not mentioned",
+                "insufficient",
+                "don't have",
+                "do not have",
+            )
+        )
         return {
-            "faithfulness": (
-                5
-                if "cannot" in answer.lower() or "not mentioned" in answer.lower()
-                else 1
-            ),
-            "answer_relevance": 5,
-            "citation_correctness": 5,
-            "rationale": "No context retrieved; answer correctly states no evidence available (heuristic).",
-            "method": "heuristic",
+            "faithfulness": 5.0 if refused else 1.0,
+            "answer_relevance": 5.0 if refused else 2.0,
+            "citation_correctness": 5.0 if refused else 1.0,
+            "groundedness_fraction": 1.0 if refused else 0.0,
+            "answer_relevance_cosine": None,
+            "citation_validity": 1.0 if refused else 0.0,
+            "abstained": refused,
+            "rationale": "No context supplied; scored on abstention behaviour.",
+            "method": "embedding",
         }
 
-    # Heuristic: check answer mentions source document names / cites.
-    doc_names = {c.document_name for c in chunks}
-    answer_lower = answer.lower()
-    citation_present = any(f"[{i+1}]" in answer for i in range(len(chunks)))
-    grounded = (
-        any(name.lower() in answer_lower for name in doc_names)
-        or citation_present
-        or "evidence" in answer_lower
-    )
+    sentences = _answer_sentences(answer) or [answer.strip()]
+    chunk_texts = [c.content for c in chunks]
+    vectors = embedder.embed_texts(sentences + chunk_texts + [question, answer])
+    sent_vectors = vectors[: len(sentences)]
+    chunk_vectors = vectors[len(sentences) : len(sentences) + len(chunk_texts)]
+    question_vector = vectors[-2]
+    answer_vector = vectors[-1]
+
+    grounded = 0
+    for sv in sent_vectors:
+        best = max((_cosine(sv, cv) for cv in chunk_vectors), default=0.0)
+        if best >= 0.5:
+            grounded += 1
+    groundedness_fraction = grounded / len(sent_vectors) if sent_vectors else 0.0
+    faithfulness = round(1.0 + 4.0 * groundedness_fraction, 2)
+
+    relevance_cosine = _cosine(question_vector, answer_vector)
+    relevance_fraction = max(0.0, min(1.0, (relevance_cosine - 0.15) / 0.5))
+    answer_relevance = round(1.0 + 4.0 * relevance_fraction, 2)
+
+    cited = [int(n) for n in re.findall(r"\[(\d+)\]", answer or "")]
+    valid = [n for n in cited if 1 <= n <= len(chunks)]
+    citation_validity = len(valid) / len(cited) if cited else 0.0
+    citation_correctness = round(1.0 + 4.0 * citation_validity, 2) if cited else 1.0
 
     return {
-        "faithfulness": 5 if grounded else 2,
-        "answer_relevance": (
-            5 if question.lower().split()[0] in answer_lower or grounded else 2
-        ),
-        "citation_correctness": 5 if citation_present else 2,
+        "faithfulness": faithfulness,
+        "answer_relevance": answer_relevance,
+        "citation_correctness": citation_correctness,
+        "groundedness_fraction": round(groundedness_fraction, 4),
+        "answer_relevance_cosine": round(relevance_cosine, 4),
+        "citation_validity": round(citation_validity, 4),
+        "cited_indices": cited,
+        "abstained": False,
         "rationale": (
-            "Heuristic judge (no LLM provider configured). Answer groundedness "
-            "inferred from source-name/citation presence."
+            "Embedding-based scoring: sentence-to-chunk max cosine for "
+            "groundedness, question-answer cosine for relevance, and "
+            "citation-index validity."
         ),
-        "method": "heuristic",
+        "method": "embedding",
     }
 
 
@@ -196,7 +275,7 @@ def run(top_k: int = 5, threshold: float = 0.0) -> dict:
 
         gen_result = generator.generate(question, retrieval.chunks)
         judge = _answer_judge(
-            question, gen_result.answer, retrieval.chunks, generator.provider
+            question, gen_result.answer, retrieval.chunks, embedding
         )
         answer_results.append(
             {
@@ -215,6 +294,12 @@ def run(top_k: int = 5, threshold: float = 0.0) -> dict:
             }
         )
 
+    # Retrieval metrics are only defined where the curated dataset marks at
+    # least one relevant chunk.  Questions with no relevant chunk are held out
+    # and used for the no-context abstention check instead.
+    answerable = [r for r in retrieval_results if r["relevant_chunk_count"] > 0]
+    unanswerable = [r for r in retrieval_results if r["relevant_chunk_count"] == 0]
+
     retrieval_summary = aggregate(
         [
             type(
@@ -231,34 +316,65 @@ def run(top_k: int = 5, threshold: float = 0.0) -> dict:
                     "context_precision": r["metrics"]["context_precision"],
                 },
             )()
-            for r in retrieval_results
+            for r in answerable
         ]
     )
+    retrieval_summary["answerable_questions"] = len(answerable)
+    retrieval_summary["unanswerable_questions"] = len(unanswerable)
+    retrieval_summary["k"] = top_k
 
-    n = len(answer_results)
+    # --- No-context abstention check -------------------------------------
+    # For questions the corpus cannot answer, the generator is handed zero
+    # chunks.  A correct system refuses instead of inventing an answer.
+    abstention_results = []
+    for r in unanswerable:
+        gen = generator.generate(r["question"], [])
+        judged = _answer_judge(r["question"], gen.answer, [], embedding)
+        abstention_results.append(
+            {
+                "question_id": r["question_id"],
+                "question": r["question"],
+                "answer": gen.answer,
+                "abstained": judged["abstained"],
+                "chunks_supplied": 0,
+            }
+        )
+    abstained = sum(1 for a in abstention_results if a["abstained"])
+
+    # Answer-quality summary: only questions that actually have context.
+    answerable_ids = {r["question_id"] for r in answerable}
+    answered = [a for a in answer_results if a["question_id"] in answerable_ids]
+    n = len(answered)
     answer_summary = {
-        "total_questions": n,
+        "total_questions": len(answer_results),
+        "answerable_questions": n,
+        "unanswerable_questions": len(abstention_results),
         "provider": generator.provider,
         "model": generator.model,
         "mean_faithfulness": (
-            round(sum(a["judge"]["faithfulness"] for a in answer_results) / n, 3)
+            round(sum(a["judge"]["faithfulness"] for a in answered) / n, 3)
             if n
             else 0
         ),
         "mean_answer_relevance": (
-            round(sum(a["judge"]["answer_relevance"] for a in answer_results) / n, 3)
+            round(sum(a["judge"]["answer_relevance"] for a in answered) / n, 3)
             if n
             else 0
         ),
         "mean_citation_correctness": (
             round(
-                sum(a["judge"]["citation_correctness"] for a in answer_results) / n, 3
+                sum(a["judge"]["citation_correctness"] for a in answered) / n, 3
             )
             if n
             else 0
         ),
+        "mean_groundedness_fraction": (
+            round(sum(a["judge"]["groundedness_fraction"] for a in answered) / n, 4)
+            if n
+            else 0
+        ),
         "judge_method": (
-            answer_results[0]["judge"]["method"] if answer_results else "none"
+            answered[0]["judge"]["method"] if answered else "none"
         ),
     }
 
@@ -271,6 +387,16 @@ def run(top_k: int = 5, threshold: float = 0.0) -> dict:
         "chunk_overlap": settings.chunk_overlap,
         "retrieval": retrieval_summary,
         "answer": answer_summary,
+        "no_context_abstention": {
+            "questions": len(abstention_results),
+            "abstained": abstained,
+            "abstention_rate": (
+                round(abstained / len(abstention_results), 4)
+                if abstention_results
+                else None
+            ),
+            "results": abstention_results,
+        },
     }
 
     os.makedirs(RESULTS_DIR, exist_ok=True)

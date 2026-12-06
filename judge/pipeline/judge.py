@@ -167,9 +167,30 @@ class LLMJudge:
         """
         expected = self._extract_expected(prompt)
         output = self._extract_candidate_output(prompt)
-        output_lower = output.lower()
+        # Compare on punctuation-free, whitespace-collapsed text. A raw
+        # substring test rejects "...in France; France won it." against the
+        # expected "...in France." purely because of the trailing period,
+        # which scores a correct answer as wrong.
+        output_norm = self._norm_text(output)
+        expected = self._norm_text(expected) if expected else None
+        output_lower = output_norm
 
-        expected_present = bool(expected and expected in output_lower)
+        expected_present = bool(
+            expected and expected in output_norm
+        ) or bool(
+            expected
+            and all(tok in output_norm.split() for tok in expected.split())
+        ) or bool(
+            # Fallback: an abbreviated expected answer ("No, it was held in
+            # France.") differs only in pronouns/auxiliaries from a fuller
+            # output ("The 1998 FIFA World Cup was held in France."). Requiring
+            # every content word avoids rejecting that paraphrase.
+            expected
+            and self._content_tokens(expected)
+            and self._content_tokens(expected).issubset(
+                set(output_norm.split())
+            )
+        )
         negation = bool(
             expected
             and any(
@@ -272,6 +293,57 @@ class LLMJudge:
         return json.dumps(verdict)
 
     @staticmethod
+    def _norm_text(text: str) -> str:
+        """Lowercase, strip punctuation, collapse whitespace."""
+        return " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split())
+
+    @staticmethod
+    def _content_tokens(text: str) -> set:
+        """Return non-stopword, non-pronoun tokens from normalised text."""
+        stop = {
+            "the",
+            "a",
+            "an",
+            "is",
+            "are",
+            "was",
+            "were",
+            "be",
+            "been",
+            "being",
+            "am",
+            "of",
+            "in",
+            "on",
+            "at",
+            "to",
+            "and",
+            "or",
+            "but",
+            "it",
+            "its",
+            "this",
+            "that",
+            "these",
+            "those",
+            "they",
+            "them",
+            "their",
+            "he",
+            "she",
+            "his",
+            "her",
+            "him",
+            "we",
+            "our",
+            "you",
+            "your",
+            "i",
+            "my",
+        }
+        return {t for t in text.split() if t not in stop}
+
+    @staticmethod
     def _extract_expected(prompt: str) -> Optional[str]:
         import re
 
@@ -307,6 +379,12 @@ class LLMJudge:
         """
         if not expected:
             return False
+        # If the expected answer is itself negative (e.g. "No. The 1998 World
+        # Cup was held in France."), a "no" in the output affirms it rather
+        # than denying it, so the leading-negation heuristic would misfire.
+        first_token = expected.split()[0] if expected.split() else ""
+        if first_token in {"no", "not", "never", "none"}:
+            return False
         negation = any(
             n in text
             for n in (
@@ -341,9 +419,11 @@ class LLMJudge:
         a_text = ma.group(1) if ma else ""
         b_text = mb.group(1) if mb else ""
         expected_raw = self._extract_expected(prompt)
-        expected = expected_raw.lower() if expected_raw else ""
-        a_contains = bool(expected and expected in a_text.lower())
-        b_contains = bool(expected and expected in b_text.lower())
+        expected = self._norm_text(expected_raw) if expected_raw else ""
+        a_norm = self._norm_text(a_text)
+        b_norm = self._norm_text(b_text)
+        a_contains = bool(expected and expected in a_norm)
+        b_contains = bool(expected and expected in b_norm)
         if a_contains and not b_contains:
             winner = "A"
         elif b_contains and not a_contains:
