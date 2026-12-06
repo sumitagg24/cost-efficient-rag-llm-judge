@@ -44,14 +44,14 @@ takehomeassignments/
 │   ├── scripts/          # Suite runner + bias + validation runners
 │   ├── tests/            # Schema tests
 │   └── README.md         # Problem 2 detailed documentation
-├── docs/                 # Architecture + technical decisions
-│   ├── architecture.md
-│   └── technical_decisions.md
-├── scripts/              # Reproduction helper scripts
 ├── requirements.txt      # Pinned dependencies
 ├── .env.example          # Configuration template (no secrets)
 ├── .gitignore
-└── SUBMISSION_GUIDE.md   # How to reproduce everything
+└── submission/           # Final submission (the deliverable)
+    ├── FINAL_SUBMISSION.md   # Answers to every template section
+    ├── FINAL_SUBMISSION.pdf  # Rendered PDF
+    ├── FINAL_SUBMISSION.docx # Rendered Word copy
+    └── assets/               # Diagrams and screenshots
 ```
 
 ---
@@ -186,14 +186,14 @@ analytical estimates for the cost comparison). No metrics are fabricated.
 
 Key measured results (mock/LLM provider offline):
 
-**Retrieval evaluation** (20 curated questions, top_k=5):
-- Recall@5: 0.50, Hit Rate@5: 0.50, MRR: 0.4417, nDCG@5: 0.4597,
-  Context Precision: 0.12
+**Retrieval evaluation** (18 answerable of 20 curated questions, top_k=5):
+- Recall@5: 1.0000, Hit Rate@5: 1.0000, MRR: 0.9028, nDCG@5: 0.9174,
+  Context Precision: 0.2556
 
 **Latency** (8 queries, ChromaDB local):
-- Retrieval p50: 29.6 ms, p95: 104.9 ms, mean: 43.8 ms
-- Embedding: ~7.1 ms per 1,000 texts
-- Ingestion: ~20.3 chunks/second
+- Retrieval p50: 33.470 ms, p95: 87.927 ms, mean: 43.936 ms
+- Embedding: 8.811 ms per 1,000 texts
+- Ingestion: 29.73 chunks/second
 
 **Cost comparison** (analytical estimates, 384-dim float32):
 Self-hosted ChromaDB on a 4 vCPU / 16 GB VM vs a managed vector database — see
@@ -202,16 +202,17 @@ Self-hosted ChromaDB on a 4 vCPU / 16 GB VM vs a managed vector database — see
 **Judge validation** (mock judge):
 - Gold-label agreement: 1.0, Cohen's kappa: 1.0
 - Test-retest agreement: 1.0, disagreement rate: 0.0
-- Adversarial failure rate: 0.3333
+- Adversarial failure rate: 0.0 (0/3)
 
 **Bias experiments** (mock judge):
-- Position flip rate: 0.3333, disagreement rate: 0.3333
+- Position: flip rate 0.3333; accuracy 0.6667 → 0.8333, wrong-winner 0.3333 → 0.0000, abstain 0.1667
 - Verbosity bias: not rewarded (rewards_length = false)
 - Sycophancy: style does not override correctness (pass = true)
 - Score clustering: detected (dominant bucket share 0.6)
 
-See the individual `README.md` files and `docs/` for full results and
-methodology.
+Full results, assumptions and methodology are in
+[`submission/FINAL_SUBMISSION.md`](submission/FINAL_SUBMISSION.md); the
+individual `README.md` files cover each problem's internals.
 
 ---
 

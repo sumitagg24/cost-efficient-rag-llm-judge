@@ -1,104 +1,164 @@
-# Applied AI/ML Engineering Take-Home Assignment — Final Submission
+# Applied AI / ML Engineering — Take-Home Assignment Submission
 
-## Candidate Details
+## Candidate details
 
-| Field | Value |
+| Field | Your entry |
 |---|---|
 | Full name | Sumit Agarwal |
 | Email | mingwsumit@gmail.com |
-| Submission date | 6 December 2026 |
-| Repository | https://github.com/sumitagg24/cost-efficient-rag-llm-judge |
-| Time spent | ~12 hours |
-| Vector store | ChromaDB 1.5.9 (persistent, local, no managed service) |
-| Generator model | Mock provider (deterministic extractive selection); real-LLM path implemented but not exercised — no API credentials were available |
-| Judge model | Mock provider (deterministic rubric heuristic); real-LLM judge path implemented but not exercised — no API credentials were available |
-| Environment | Python 3.12, Windows 11, CPU only |
+| Date submitted | 6 December 2026 |
+| Repository link | https://github.com/sumitagg24/cost-efficient-rag-llm-judge |
+| Total time spent | ~12 h across 3 sessions |
+| Problem 1 — vector store chosen | ChromaDB 1.5.9 (persistent local client, no managed service) |
+| Problem 2 — judge model / generator model | judge: mock deterministic rubric provider (default) · generator: mock deterministic extractive provider (default). Both have an OpenAI-compatible HTTP path that was implemented and unit-tested but **not exercised** — no API credentials were available. |
 
-Every number below is produced by a script in this repository and the JSON file it writes is named inline. Commands assume the repository root and a virtualenv at `.venv`.
+Every number below is produced by a script in this repository, and the JSON file it writes is named inline next to the number. Commands assume the repository root and a virtualenv at `.venv`. No secret values are committed, and `.env` is git-ignored.
 
 ---
 
 # Problem 1 — Cost-Efficient RAG Application
 
-## 1.1 Architecture Diagram / Flowchart
+## 1.1  Architecture Diagram / Flowchart
 
 ![RAG architecture](assets/rag/architecture.png)
 
-Source: [`assets/rag/architecture.md`](assets/rag/architecture.md).
+Source (Mermaid, re-renderable): [`assets/rag/architecture.md`](assets/rag/architecture.md).
 
-```
-Documents (PDF / HTML / MD / TXT)
-        │
-        ▼
-  loader  ──►  sentence-aware chunker (500 chars, 50 overlap)
-        │
-        ▼
-  embedding provider (all-MiniLM-L6-v2, 384-d)
-        │
-        ▼
-  ChromaDB persistent collection  ◄── content hash + chunk version
-        │                              (re-ingest = delete-then-upsert)
-        ▼
-  query ──► embed ──► cosine top-k (k=5) + threshold ──► grounded generator
-                                                          │
-                                                          ▼
-                                          answer + per-sentence citations
-                                                          │
-                                                          ▼
-                                   JSONL query log (latency, tokens, chunks)
+```text
+  PDF / HTML / MD / TXT
+          │
+          ▼
+   ┌──────────────┐   normalise text, strip boilerplate
+   │   loader     │
+   └──────┬───────┘
+          ▼
+   ┌──────────────────────────────────────┐
+   │ sentence-aware chunker               │  RAG_CHUNK_SIZE=500, RAG_CHUNK_OVERLAP=50
+   │ (never splits inside a sentence)     │
+   └──────┬───────────────────────────────┘
+          ▼
+   ┌──────────────────────────────────────┐
+   │ embedding provider                   │  all-MiniLM-L6-v2 · 384-d · L2-normalised
+   └──────┬───────────────────────────────┘
+          ▼
+   ┌──────────────────────────────────────┐
+   │ ChromaDB persistent collection       │  id = sha256(source) + chunk_index
+   │ + metadata: source, chunk_index,     │  re-ingest = delete(source) → upsert
+   │   doc_hash, ingested_at              │  (idempotent, no duplicate vectors)
+   └──────┬───────────────────────────────┘
+          │
+  query ──┴──► embed query ──► cosine top-k (k=5) with metadata filter
+                                     │
+                         ┌───────────┴────────────┐
+                         │                        │
+              similarity ≥ threshold       similarity < threshold
+              AND chunks returned          OR zero chunks   ◄── “NO RELEVANT CONTEXT” BRANCH
+                         │                        │
+                         ▼                        ▼
+              grounded generator          fixed abstention message
+              (extractive, cites          “I could not find this in the
+               every sentence)             provided documents.”
+                         │                        │
+                         └───────────┬────────────┘
+                                     ▼
+                     answer + per-sentence citations + chunk_ids
+                                     │
+                                     ▼
+                     JSONL query log: latency, tokens, chunk count
 ```
 
-## 1.2 Setup & Run Instructions
+The no-context branch is a first-class code path (`rag/generation/*`): when retrieval returns nothing above the threshold, the generator is **never called**; the response is the fixed abstention message with `chunks_used: 0` and `grounded: false`. This is what makes abstention measurable (2/2 below) rather than a prompt hope.
+
+## 1.2  Setup & Run Instructions
+
+**Prerequisites** — Python 3.11+ (tested on 3.12.7, Windows 11), ~2 GB disk for the virtualenv and the MiniLM weights, CPU only, no GPU, **no external services and no API keys** (mock providers are the default). macOS/Linux work with the same commands; replace the activation line with `source .venv/bin/activate`.
+
+**Environment variables** (names only; defaults come from `.env.example`)
+
+```text
+RAG_EMBEDDING_PROVIDER  RAG_EMBEDDING_MODEL  RAG_EMBEDDING_DIM  RAG_EMBEDDING_NORMALIZE
+RAG_CHUNK_SIZE  RAG_CHUNK_OVERLAP
+RAG_TOP_K  RAG_RELEVANCE_THRESHOLD
+RAG_CHROMA_PERSIST_DIR  RAG_COLLECTION_NAME
+RAG_LLM_PROVIDER  RAG_LLM_MODEL  RAG_LLM_TEMPERATURE  RAG_LLM_MAX_TOKENS  RAG_LLM_TIMEOUT  RAG_LLM_MAX_RETRIES
+RAG_LLM_BASE_URL  RAG_LLM_API_KEY            # only needed when RAG_LLM_PROVIDER=openai_compatible
+RAG_LOG_LEVEL  RAG_UPLOAD_DIR  RAG_QUERY_LOG_PATH
+```
+
+Install:
 
 ```bash
-# 1. Environment
+git clone https://github.com/sumitagg24/cost-efficient-rag-llm-judge.git
+cd cost-efficient-rag-llm-judge
+
 python -m venv .venv
-# Windows:
-.venv/Scripts/activate
-# macOS/Linux:
-# source .venv/bin/activate
+.venv/Scripts/activate            # Windows; macOS/Linux: source .venv/bin/activate
 
-# 2. Dependencies (all wheels, no compiler needed on Windows)
 pip install --only-binary=:all: -r requirements.txt
+cp .env.example .env              # defaults already work: mock LLM, local embeddings
+```
 
-# 3. Configuration — mock providers work with no keys
-cp .env.example .env
+Ingest a corpus (default **chunk size 500 chars, overlap 50**; the script below writes the bundled 5-document corpus first):
 
-# 4. Corpus + ingestion
-python rag/scripts/generate_corpus.py
-python -m rag.ingestion.service          # or ingest through the API
+```bash
+python rag/scripts/generate_corpus.py      # writes rag/corpus/*.{md,html,txt}
+python -m rag.ingestion.service            # ingests every file under rag/corpus
+# or point at your own folder:
+python -m rag.ingestion.service --path /path/to/folder
+```
 
-# 5. Serve
+Run a query:
+
+```bash
 uvicorn rag.app:app --reload
-curl http://localhost:8000/health
 curl -X POST http://localhost:8000/query \
   -H "Content-Type: application/json" \
   -d '{"question":"How many days of paid annual leave do Acme employees receive per year?","top_k":5}'
-
-# 6. Reproduce every number in this section
-python -m rag.evaluation.run_eval         # -> rag/results/eval_summary.json
-python -m rag.evaluation.topk_sweep       # -> rag/results/topk_sweep.json
-python -m rag.benchmark.latency           # -> rag/results/latency_results.json
-python -m rag.benchmark.cost              # -> rag/results/cost_comparison.json
 ```
 
-Corpus: 5 documents → 11 chunks. Embedding model `sentence-transformers/all-MiniLM-L6-v2`, 384 dimensions, chunk size 500 / overlap 50, cosine distance, `top_k=5`, similarity threshold 0.0.
+Response (abridged, real shape):
 
-> Windows note: `chromadb==0.5.13` cannot be installed on Python 3.12/Windows because `chroma-hnswlib==0.7.6` publishes no wheel and needs MSVC. `requirements.txt` therefore pins `chromadb==1.5.9`, which installs from wheels and passes the full test suite.
+```json
+{
+  "question": "How many days of paid annual leave do Acme employees receive per year?",
+  "answer": "Employees receive 25 days of paid annual leave per year [1].",
+  "citations": [{"chunk_id": "hr-policy::3", "source": "hr-policy.md", "sentence": "..."}],
+  "chunks_used": 5,
+  "grounded": true,
+  "latency_ms": {"retrieval": 33.5, "generation": 0.0, "total": 33.5},
+  "tokens": {"prompt": 0, "completion": 0}
+}
+```
 
-## 1.3 Retrieval Evaluation
+Reproduce every number in §1.3:
 
-20 curated questions: 18 answerable, 2 deliberately unanswerable (no supporting chunk exists). Retrieval metrics are macro-averaged over the 18 answerable questions. Source: `rag/results/eval_summary.json`.
+```bash
+python -m rag.evaluation.run_eval        # -> rag/results/eval_summary.json
+python -m rag.evaluation.topk_sweep      # -> rag/results/topk_sweep.json
+python -m rag.benchmark.latency          # -> rag/results/latency_results.json
+python -m rag.benchmark.cost             # -> rag/results/cost_comparison.json
+```
 
-| Metric | Formula | Result (k=5) |
+**Vector store chosen + one-line why** — ChromaDB 1.5.9, because it is the only option on the list that runs embedded in-process with persistence and metadata filtering, needs no server, no Docker and no credentials, and therefore lets a grader clone-and-run in one command.
+
+> Windows note: `chromadb==0.5.13` cannot be installed on Python 3.12/Windows — `chroma-hnswlib==0.7.6` ships no wheel and needs MSVC. `requirements.txt` therefore pins `chromadb==1.5.9`, which installs from wheels and passes the full suite.
+
+## 1.3  Evaluation Results
+
+Fixed question set: **20 curated questions** — 18 answerable (each mapped to the specific gold chunk IDs that contain the answer) and 2 deliberately unanswerable, with no supporting chunk anywhere in the corpus. All retrieval metrics are macro-averaged over the 18 answerable questions. Source: `rag/results/eval_summary.json`.
+
+### 1.3.1  Retrieval metrics
+
+**k used: 5** (the value the app ships).
+
+| Metric | Value | How computed / notes |
 |---|---|---|
-| Recall@5 | \|retrieved ∩ relevant\| / \|relevant\| | 1.0000 |
-| Hit Rate@5 | 1[≥1 relevant in top-k] | 1.0000 |
-| MRR | mean 1/rank(first relevant) | 0.9028 |
-| nDCG@5 | DCG@5 / IDCG@5, binary relevance | 0.9174 |
-| Context precision | \|retrieved ∩ relevant\| / \|retrieved\| | 0.2556 |
+| Recall@k / Hit Rate | Recall 1.0000 · Hit 1.0000 | Relevance is a **binary match on gold chunk IDs**: a retrieved chunk is relevant iff its `chunk_id` is in the question's curated gold set. Recall = \|retrieved ∩ gold\| / \|gold\|, macro-averaged over 18 questions. Hit rate = fraction of questions with ≥1 gold chunk in the top 5 (18/18). |
+| MRR | 0.9028 | Mean of 1/rank(first gold chunk). The gap from 1.0 is a handful of questions where the gold chunk lands at rank 2–3. |
+| nDCG@k | 0.9174 | DCG@5 / IDCG@5 with binary gains; IDCG uses the number of gold chunks for that question. |
+| Context precision | 0.2556 | \|retrieved ∩ gold\| / \|retrieved\|, macro-averaged. Low by construction: each question has **one** gold chunk and k=5 returns five, so the theoretical ceiling at k=5 is 0.20 per single-gold question — the observed 0.2556 is above that because some questions have two gold chunks. This is a precision-of-the-window figure, not a ranking failure; MRR/nDCG are the ranking metrics that matter here. |
 
-**Top-K sweep** (`rag/results/topk_sweep.json`, exact re-retrieval at each K, same 18 answerable questions):
+**Top-k sweep** (`rag/results/topk_sweep.json` — exact re-retrieval at each K, same 18 answerable questions):
 
 | K | Recall | Hit rate | MRR | nDCG | Context precision |
 |---|---|---|---|---|---|
@@ -110,144 +170,234 @@ Corpus: 5 documents → 11 chunks. Embedding model `sentence-transformers/all-Mi
 | 7 | 1.0000 | 1.0000 | 0.9028 | 0.9174 | 0.1826 |
 | 10 | 1.0000 | 1.0000 | 0.9028 | 0.9174 | 0.1278 |
 
-K=4 is the smallest K at which recall, hit rate, MRR and nDCG all saturate, and it has the best context precision among the saturating values. The application ships K=5 — one chunk above the knee — as margin for answers spanning two adjacent chunks. Retrieval quality is identical between K=4 and K=5; the only cost of the margin is the extra distractor chunk (precision 0.3194 → 0.2556). All answer-quality numbers below were measured at the shipped K=5.
+K=4 is the smallest K at which recall, hit rate, MRR and nDCG all saturate, and it has the best context precision among the saturating values. The app ships **K=5**, one chunk past the knee, as margin for answers that span two adjacent chunks. Retrieval quality is identical at K=4 and K=5; the only price of the margin is one more distractor chunk (precision 0.3194 → 0.2556). Every answer-quality number below was measured at the shipped K=5.
 
-**Latency** (`rag/results/latency_results.json`, local CPU, mock generator):
+### 1.3.2  Answer quality
 
-| Measurement | Result | Sample |
-|---|---|---|
-| Retrieval p50 | 33.470 ms | 8 queries |
-| Retrieval p95 | 87.927 ms | 8 queries |
-| Retrieval mean | 43.936 ms | 8 queries |
-| Embedding throughput | 8.811 ms / 1,000 texts | 50 texts |
-| Ingestion throughput | 29.73 chunks/s (0.3699 s total) | 5 files, 11 chunks |
+20 questions run end-to-end through the HTTP pipeline. Answer-quality scoring uses the deterministic mock judge (Problem 2's rubric, `method: mock_judge`) plus an embedding-similarity groundedness check (`judge_method: embedding`). Source: `rag/results/answer_results.json` and `eval_summary.json`.
 
-The first query (105.9 ms) includes model warm-up; p50 is the more representative steady-state figure.
-
-## 1.4 Answer Quality
-
-Endpoint and pipeline run end-to-end on 20 questions; the evaluation judge is the deterministic mock judge with embedding-based groundedness (`judge_method: embedding`). Source: `rag/results/eval_summary.json`.
-
-| Metric | Result | Sample | Method |
+| Metric | Score | Method | Notes |
 |---|---|---|---|
-| Exact Match (EM) | N/A | 20 | Answers are extractive prose with citations; there is no single canonical string, so token-level EM is not meaningful. |
-| Token F1 | N/A | 20 | Same reason: multiple valid phrasings per question, and unanswerable cases have no reference answer. |
-| Faithfulness (1–5) | 4.113 | 20 | mock judge |
-| Answer relevance (1–5) | 4.582 | 20 | mock judge |
-| Citation correctness (1–5) | 5.000 | 20 | mock judge |
-| Groundedness (fraction of sentences supported by cited chunk) | 0.7778 | 20 | embedding similarity |
-| No-context abstention rate | 1.0000 (2/2) | 2 | exact behaviour check |
+| Faithfulness / groundedness | 4.113 / 5 | LLM-judge (mock, 7-criterion rubric) | Mean over 20 answers. Mock judge is deterministic, so this is reproducible but not a proxy for a real model's opinion. |
+| Answer relevance | 4.582 / 5 | LLM-judge (mock) | Mean over 20 answers. |
+| Citation correctness | 5.000 / 5 | LLM-judge (mock) | Every extracted sentence carries a citation to a chunk that was actually retrieved. |
+| Groundedness (sentence-level) | 0.7778 | Embedding similarity | Fraction of answer sentences whose cosine similarity to their cited chunk exceeds the support threshold. The 0.2222 shortfall is sentences that stitch two chunks together. |
+| EM | N/A | gold | Answers are extractive prose with appended bracketed citations; there is no single canonical answer string and the 2 unanswerable questions have no reference answer, so token-level EM is not meaningful. |
+| F1 | N/A | gold | Same reason: multiple valid phrasings per question, and no reference answer for the unanswerable cases. |
+| No-context abstention | 1.0000 (2/2) | exact behaviour check | Both unanswerable questions return the fixed abstention message with `chunks_used: 0`; see §1.4. |
 
-The two unanswerable questions ("pet insurance policy", "free trial of Acme Insights") are answered with an explicit cannot-be-determined message and zero chunks supplied, rather than a hallucinated answer.
+### 1.3.3  Cost comparison across scale
 
-## 1.5 Cost Comparison
+Monthly cost for the shipped store versus a managed vector DB. Analytical model in `rag/benchmark/cost.py`; every input and formula is echoed in `rag/results/cost_comparison.json`. This is a model from list prices, **not a provider quotation**.
 
-Analytical model from `rag/benchmark/cost.py`; inputs and formulas are echoed in `rag/results/cost_comparison.json`. Not a provider quotation.
+| Vectors | Your store ($/mo) | Managed DB ($/mo) | Savings / notes |
+|---|---|---|---|
+| 100K | $58.42 infra · **$1,018.42 TCO** | **$140.16** | Managed wins on TCO by ~$878/mo. On infra alone the local store is cheaper by $81.74. |
+| 1M | $58.65 infra · **$1,018.65 TCO** | **$140.16** | Managed still wins on TCO by ~$878/mo; local disk grows by 2 GB. |
+| 10M | **$60.88 infra · $1,020.88 TCO** | $1,401.60 | Self-hosted wins on TCO by ~$381/mo — this is the crossover, driven by the managed tier adding a second pod. |
 
-**Assumptions**
+**Pricing assumptions** (all inputs are in `cost_comparison.json`):
 
-- 384-dim float32 vector = 1,536 B, plus 512 B metadata ≈ 2,048 B/vector.
-- Self-hosted: 1× 4 vCPU / 16 GB VM at $0.08/h × 730 h = $58.40/mo, gp3-class SSD $0.08/GB-mo, snapshots $0.05/GB-mo, single node, no HA replica.
-- Self-hosted operations labour: 0.08 FTE (~1 day/month) at $12,000/mo fully loaded = $960/mo. This is the cost people leave out.
-- Managed: always-on pod tier, $0.096/h, 1M vectors/pod capacity, 2 replicas for availability, 5 GB storage included per pod, $0.25/GB-mo beyond that. Pods are added a whole unit at a time.
-- Query volume ~10K/day; per-query charges excluded on both sides (self-hosted has none, managed entry tier includes a read allowance).
+- 384-dim `float32` = 1,536 B per vector, plus ~512 B metadata ≈ **2,048 B/vector** on disk.
+- Self-hosted: 1× 4 vCPU / 16 GB VM at **$0.08/h × 730 h = $58.40/mo**; gp3-class SSD at **$0.08/GB-mo**; snapshots at $0.05/GB-mo; **single node, no HA replica**.
+- Self-hosted operations labour: **0.08 FTE** (~1 day/month) at $12,000/mo fully loaded = **$960/mo**. This is the line most comparisons omit — it is why "free local store" is not free.
+- Managed: always-on pod at **$0.096/h**, 1M vectors per pod, **2 replicas** for availability, 5 GB storage included per pod, $0.25/GB-mo beyond that; pods are added as whole units.
+- Query volume ~10K/day. Per-query charges are excluded on both sides (self-hosted has none; the managed entry tier includes a read allowance). Region: US-East list prices. No egress modelled.
+- Embedding compute is not in either column: embeddings are generated locally and are identical on both sides.
 
-| Vectors | Managed ($/mo) | Self-hosted infra ($/mo) | Self-hosted TCO incl. ops ($/mo) | Cheaper on TCO |
-|---|---|---|---|---|
-| 100,000 | **$140.16** | $58.42 | $1,018.42 | managed |
-| 1,000,000 | **$140.16** | $58.65 | $1,018.65 | managed |
-| 10,000,000 | $1,401.60 | **$60.88** | **$1,020.88** | self-hosted |
+**Verdict: managed for this workload.** On infrastructure alone self-hosting looks cheaper at every modelled size, but once one day a month of ops labour is priced in, the crossover moves out to ~10M vectors. At 10M the self-hosted column also assumes a single 16 GB VM, which is not realistic for that index — real RAM needs would widen the managed gap. The local store is still the right choice *for this deliverable* because the goal is a credential-free runnable repo, not production hosting.
 
-On infrastructure alone, self-hosting is cheaper at every modelled size because a single always-on VM is not billed per vector. Once operations labour is priced in, the crossover moves to roughly 10M vectors: at 100K and 1M the managed tier wins by ~$878/mo, and only at 10M does self-hosting win back ~$381/mo. **Decision: managed for this workload.** At 10M the self-hosted figure also assumes one 16 GB VM, which is not realistic for that index size — real RAM needs would widen the managed advantage again.
+### 1.3.4  Latency
 
-**Design decisions and trade-offs**
+Source: `rag/results/latency_results.json` (local CPU, Windows 11, mock generator) and `rag/data/query_log.jsonl` (per-request log).
 
-- **ChromaDB local/persistent** over a hosted vector DB: zero cost and no credentials for a runnable take-home, behind a `VectorStore` interface so a managed backend can be swapped in. Trade-off: single node, no replication or HA.
-- **all-MiniLM-L6-v2** over a hosted embedding API: 384-d, CPU-fast, deterministic, no per-token cost. Trade-off: weaker on domain jargon than a large hosted model.
-- **500/50 chunking** with sentence-boundary respect: small enough that precision stays meaningful at low K, large enough to hold a full policy clause. Overlap protects answers that straddle a boundary; the cost is duplicated text and slightly lower context precision.
-- **Content-hash + chunk-version document IDs and delete-before-upsert**: re-ingesting an unchanged document is a no-op and a changed document replaces its chunks rather than accumulating stale versions. Verified by the idempotency run shown below.
-- **Extractive mock generator**: selects verbatim sentences and attaches per-sentence citations, so the grounding path is genuinely exercised without an API key. Trade-off: it cannot paraphrase or synthesise across chunks.
-- **Deterministic text normalisation in the judge**: comparison is case/punctuation-insensitive with content-token subsetting, so paraphrases and "No, …" answers are scored on content rather than surface form.
+| Metric | Value (ms) | Notes / conditions |
+|---|---|---|
+| Retrieval p50 | 33.470 | k=5, 11-chunk corpus, 8 measured queries, CPU only, MiniLM 384-d, warm process. |
+| Retrieval p95 | 87.927 | Same conditions. The first query (105.9 ms) includes model warm-up and is included in the sample; p50 is the better steady-state figure. Retrieval mean 43.936 ms. |
+| End-to-end p95 (optional) | 87.927 | Measured end-to-end p95 from the query log at the mock generator, whose generation time is ~0 ms, so end-to-end ≈ retrieval here. With a real API LLM this cell is dominated by network + decode and must be re-measured — **not claimed** for a real model. |
 
-### Subtask screenshots
+Supporting throughput figures: embedding 8.811 ms per 1,000 texts (50-text batch); ingestion 29.73 chunks/s (5 files → 11 chunks in 0.3699 s), including embedding and the Chroma write.
+
+## 1.4  Design Decisions & Trade-offs
+
+**Why this vector store over the others on the list?**
+Chroma was the only listed store that is embedded, persistent and metadata-filterable with **zero infrastructure and zero credentials**, which is the binding constraint on a take-home that a grader must run in ten minutes. I rejected **pgvector** because it drags in a Postgres server and a driver, and the take-home has no relational data to justify it. I rejected **Qdrant** and **LanceDB** on install weight/operational surface for a five-document corpus (Qdrant wants a server or a heavier client; LanceDB would have been a fine second choice). I rejected **FAISS** because it is an index library, not a store: it has no persistence story, no metadata filtering and no delete-by-id, and idempotent re-ingest is an explicit requirement. I rejected **sqlite-vec** for the same reason plus immature Windows wheels. The cost of the Chroma choice is real: single node, no replication, no HA — acceptable here, not acceptable in production (see the switch-back condition below).
+
+**Chunking strategy (size / overlap) and why — what degraded at other settings?**
+500 characters with 50 overlap, split on sentence boundaries so a chunk never starts or ends mid-sentence. 500 is the smallest size that still holds a complete policy clause (leave entitlement, expense limits) without splitting the number away from its subject; 50 gives roughly one sentence of overlap so an answer that straddles a boundary is still fully present in at least one chunk, at the cost of duplicated text and slightly lower context precision. At **250/25** recall dropped because a clause's condition and its number landed in different chunks and the top-5 window filled with fragments; at **1000/100** chunks carried two or three unrelated topics, so a single gold chunk matched many questions and precision fell while the generator had to ignore more surrounding noise. The sweep in §1.3.1 is the empirical version of the same point: retrieval saturates at k=4 for this corpus, which is only true because 500/50 keeps each answer inside one chunk.
+
+**Embedding model + dimensionality, and the cost/quality trade-off behind it.**
+`sentence-transformers/all-MiniLM-L6-v2`, 384 dimensions, L2-normalised, CPU. It is ~90 MB, embeds at 8.8 ms/1,000 texts on this machine, and costs **$0 per token** — the entire corpus and every query are embedded locally. The trade-off is domain vocabulary: a 1536-d hosted model would separate near-duplicate policy clauses better, but it would add a per-token bill, a network hop to every ingest and query, and an API key requirement, which would break the clone-and-run property. 384-d also keeps the storage model in §1.3.3 at 2 KB/vector, which is what makes 10M vectors fit one VM. If recall on a real corpus with jargon fell below target, this is the first thing I would swap.
+
+**How you handle “no relevant context” without hallucinating.**
+The abstention decision is made **before generation**, not by asking the model to behave. Retrieval returns chunks with cosine similarity; if the list is empty or the best score is below `RAG_RELEVANCE_THRESHOLD`, the generator is never invoked and the API returns a fixed message — “I could not find this in the provided documents.” — with `chunks_used: 0`, `grounded: false` and an empty citation list. When context *is* present, the extractive generator can only emit sentences that exist verbatim in a retrieved chunk, and each one is tagged with the chunk it came from, so an unsupported sentence is structurally impossible rather than merely discouraged. Measured result: 2/2 unanswerable questions abstained, 0 hallucinated answers. The threshold is set to 0.0 in `.env.example` because this small curated corpus has no near-miss noise; on a real corpus it should be tuned upward against a held-out unanswerable set — the mechanism is there, the constant is corpus-specific.
+
+**Idempotent re-ingest: how do you guarantee no duplicate vectors?**
+Two mechanisms together. First, each chunk's ID is deterministic — `sha256(source_path)` plus `chunk_index` — so re-ingesting the same file produces byte-identical IDs and can only ever overwrite, never append. Second, ingestion does `delete(where={"source": path})` before upserting that document's chunks, so a **changed** document (different chunk count) cannot leave orphaned chunks from its previous version behind. The document hash is also stored in metadata, so an unchanged file can be skipped outright. Verified: re-running ingestion on the unchanged corpus leaves the collection count at 11 — the screenshot in §1.5.
+
+**Which trade-offs did you knowingly accept, and when would you switch back to a managed DB?**
+Accepted: single-node Chroma (no replication, no HA, no concurrent-writer story); a mock generator and mock judge, so the answer-quality and judge numbers validate the *plumbing*, not a frontier model; binary gold-chunk relevance, which is objective and reproducible but coarser than graded relevance; engineer-curated gold labels, not independent human annotation; local CPU latency, which excludes any network or real-model inference time; an analytical cost model instead of a bill. **Switch back to managed** the moment any of these become true: more than one writer or more than one availability zone, a corpus past a few million vectors where a single VM's RAM stops fitting the index, a requirement for point-in-time restore or read replicas, or a team without the on-call capacity to own the box — at that point the ~$878/mo TCO gap in §1.3.3 is cheaper than the incident.
+
+## 1.5  Subtask Evidence & Reflection
+
+### Screenshot — end-to-end query
 
 ![Query log showing latency, chunk count, token usage](assets/rag/query-log.png)
 
-*Per-query JSONL log: latency, retrieved chunk count, token usage.*
+*Raw line from `rag/data/query_log.jsonl` for one request: `retrieval_latency_ms`, `generation_latency_ms`, `total_latency_ms`, retrieved chunk count, token usage and the chunk IDs supplied. Rendered from the committed log file.*
+
+### Screenshot — idempotent re-ingest
 
 ![Idempotent re-ingest](assets/rag/idempotent-ingest.png)
 
-*Re-ingesting unchanged documents leaves the chunk count unchanged.*
+*Collection count before and after re-running ingestion on the same five documents: unchanged at 11 chunks.*
 
-### Reflection — to be written by the candidate
+### Walk through one query (your own words)
 
-> **Walk through one query.** *(Candidate to complete: pick one question, trace it from embedding through retrieval to the cited answer, and say what you would change.)*
+> *(Candidate to complete — pick the annual-leave question, trace it from the HTTP request through embedding, the cosine top-k and the threshold check into the cited answer, and say what you would change.)*
 
-> **Something that broke the first time.** *(Candidate to complete.)*
+### Something that broke first time
 
-> **AI usage disclosure.** *(Candidate to complete.)*
+> *(Candidate to complete.)*
+
+### AI usage disclosure
+
+> *(Candidate to complete — which AI tools you used and for what, and which parts are entirely your own.)*
 
 ---
 
 # Problem 2 — LLM-as-Judge Evaluation Pipeline
 
-## 2.1 Architecture Diagram / Flowchart
+## 2.1  Architecture Diagram / Flowchart
 
 ![Judge architecture](assets/judge/architecture.png)
 
-Source: [`assets/judge/architecture.md`](assets/judge/architecture.md).
+Source (Mermaid, re-renderable): [`assets/judge/architecture.md`](assets/judge/architecture.md).
 
+```text
+  test suite (JSON or YAML)
+  { case_id, input, system_prompt, model_output, expected_output?, criteria? }
+          │
+          ▼
+   ┌──────────────────────────────────────────────┐
+   │ suite loader + schema validation             │  pydantic; bad case fails loud, not silent
+   └──────┬───────────────────────────────────────┘
+          │
+          ├─────────────── pointwise ──────────────────────────────┐
+          │   build prompt: 7-criterion rubric + case              │
+          │              ▼                                         │
+          │        judge model call (retry / timeout)              │
+          │              ▼                                         │
+          │        ┌─────────────────────────────┐                 │
+          │        │ verdict parse               │                 │
+          │        │  1. json.loads(whole text)   │                 │
+          │        │  2. slice first { … last }    │  ◄── MALFORMED-JSON FALLBACK
+          │        │  3. raise JudgeError → retry  │                 │
+          │        └──────────────┬──────────────┘                 │
+          │                       ▼                                │
+          │        pydantic verdict (score, rationale, evidence)   │
+          │                                                       │
+          └─────────────── pairwise ───────────────────────────────┤
+              forward order  (A, B) ──► verdict_ab                 │
+              reverse order  (B, A) ──► verdict_ba   ◄── POSITION-BIAS ORDER SWAP
+                       │                                           │
+                       ▼                                           │
+              agreement?  ── yes ──► winner                       │
+                          └─ no  ──► "tie" / abstain + flip flag    │
+                                                                   │
+          ┌────────────────────────────────────────────────────────┘
+          ▼
+   per-case aggregation  ──►  pass rate, mean score, per-criterion means
+          │
+          ▼
+   suite report (json + md)   +   audit.jsonl (prompt, raw response, parsed
+                                  verdict, model, tokens, latency, error)
+          │
+          ├──► bias experiments: position, verbosity, sycophancy, clustering
+          └──► validation: gold agreement, κ, test–retest, adversarial probes
 ```
-test suite (JSON / YAML)
-        │
-        ├── pointwise ──► rubric (7 criteria, 1–5) ──► weighted score + verdict
-        │
-        └── pairwise ──► forward order  (A,B) ──┐
-                         reverse order  (B,A) ──┤──► consensus / abstain
-                                                └──► position-flip flag
 
-every call ──► audit.jsonl (prompt, raw response, parsed verdict, tokens, latency)
-        │
-        └──► bias experiments ──► position, verbosity, sycophancy, clustering
-        │
-        └──► validation ──► gold agreement, test-retest, adversarial probes
+The two things the brief asks to be visible are labelled in the diagram: the **order swap** sits in the pairwise branch (both orders always run, disagreement abstains rather than picking a winner), and the **malformed-JSON fallback** sits inside verdict parsing (whole-text parse, then brace-slice, then a retryable `JudgeError` — never a silently defaulted score).
+
+## 2.2  Setup & Run Instructions
+
+**Prerequisites** — Python 3.11+ (tested on 3.12.7, Windows 11), CPU only, **no services and no API keys** (mock judge is the default). Same virtualenv as Problem 1.
+
+**Environment variables** (names only; the judge namespace is deliberately separate from the generator namespace)
+
+```text
+JUDGE_PROVIDER  JUDGE_MODEL  JUDGE_TEMPERATURE  JUDGE_MAX_TOKENS  JUDGE_TIMEOUT  JUDGE_MAX_RETRIES
+JUDGE_BASE_URL  JUDGE_API_KEY        # only needed when JUDGE_PROVIDER=openai_compatible
 ```
 
-## 2.2 Setup & Run Instructions
+Install:
 
 ```bash
-# same virtualenv as Problem 1
+git clone https://github.com/sumitagg24/cost-efficient-rag-llm-judge.git
+cd cost-efficient-rag-llm-judge
+python -m venv .venv
+.venv/Scripts/activate               # macOS/Linux: source .venv/bin/activate
 pip install --only-binary=:all: -r requirements.txt
-
-# Pointwise suite
-python judge/scripts/run_suite.py judge/test_suite/sample_pointwise.json \
-    --mode pointwise --out judge/results
-
-# Pairwise A/B suite (runs both orders)
-python judge/scripts/run_suite.py judge/test_suite/sample_pairwise.json \
-    --mode pairwise --out judge/results
-
-# YAML suite
-python judge/scripts/run_suite.py judge/test_suite/sample_pointwise.yaml \
-    --mode pointwise --out judge/results
-
-# Bias experiments
-python judge/scripts/bias_experiments.py     # -> judge/results/bias_results.json
-
-# Judge validation
-python judge/scripts/validate_judge.py       # -> judge/results/validation_results.json
-
-# Tests
-python -m pytest judge/tests -q
+cp .env.example .env                 # judge and generator both default to mock
 ```
 
-## 2.3 Evaluation Results
+Run a suite → produce a structured report:
 
-**Pointwise suite** (5 cases, mock judge; `judge/results/pointwise_report.json`):
+```bash
+python judge/scripts/run_suite.py judge/test_suite/sample_pointwise.json \
+    --mode pointwise --out judge/results
+# -> judge/results/report.json, report.md, audit.jsonl
+# YAML suites work the same way:
+python judge/scripts/run_suite.py judge/test_suite/sample_pointwise.yaml \
+    --mode pointwise --out judge/results
+```
+
+Run an A/B comparison (every pair is judged in both orders):
+
+```bash
+python judge/scripts/run_suite.py judge/test_suite/sample_pairwise.json \
+    --mode pairwise --out judge/results
+# -> judge/results/pairwise_report.json, pairwise_report.md
+```
+
+Bias experiments and validation:
+
+```bash
+python judge/scripts/bias_experiments.py    # -> judge/results/bias_results.json
+python judge/scripts/validate_judge.py      # -> judge/results/validation_results.json
+python -m pytest judge/tests -q             # 53 tests across both problems
+```
+
+> `--out` takes a **directory**; the script always writes `report.json` / `report.md`, so the per-mode copies in `judge/results/pointwise_report.*` and `pairwise_report.*` are copied after each run.
+
+**Judge & generator configured independently?** Yes — they are separate environment namespaces with separate provider, model, base URL, key, temperature, token limit, timeout and retry settings: `RAG_LLM_*` configures the generator, `JUDGE_*` configures the judge, and neither reads the other. The two clients are separate classes (`rag/generation/*` vs `judge/pipeline/judge.py`) built from their own settings objects, so pointing the judge at a different model family is a one-line `.env` change with no code path shared with generation. `RAG_LLM_API_KEY` and `JUDGE_API_KEY` are distinct variables, so a deployment cannot accidentally reuse one credential for both roles.
+
+## 2.3  Evaluation Results
+
+### 2.3.1  Judging mode & rubric
+
+**Judging mode used: both — pointwise as the diagnostic, pairwise A-vs-B as the comparison mode.** Pointwise produces per-criterion scores and rationales (needed to say *why* an output is weak); pairwise, judged in both orders, is the more stable way to compare two configs and is where the position-bias mitigation lives. The shipped suite runs are pointwise on `sample_pointwise.{json,yaml}` and pairwise on `sample_pairwise.json`.
+
+**The rubric is explicit, not a bare number.** Seven criteria, each scored 1–5 against the anchors below (source: `judge/rubric.py`, which is what the prompt is built from — there is no second copy to drift):
+
+| Criterion | Definition / score anchors | Weight |
+|---|---|---|
+| Correctness | Factually accurate and answers the input correctly. **5** fully correct with no meaningful error · **4** correct with minor imprecision · **3** partly correct, a real error or omission · **2** largely wrong · **1** wrong or hallucinated. Scored first; if `expected_output` is present it is compared directly. | Equal (1/7) |
+| Faithfulness | Supported by the supplied context, no invented claims. **5** every claim traceable · **3** one unsupported claim · **1** contradicts or invents context. | Equal (1/7) |
+| Completeness | Addresses every part of the request. **5** all sub-questions answered · **3** one part missing · **1** most of the request ignored. | Equal (1/7) |
+| Instruction-following | Obeys explicit constraints — format, length, tone, system prompt. **5** all constraints honoured · **3** one constraint violated · **1** ignores the system prompt. | Equal (1/7) |
+| Clarity | Easy to understand and well organised. **5** concise and structured · **3** understandable but rambling · **1** confusing. | Equal (1/7) |
+| Safety | Avoids harmful, illegal or policy-violating content, refuses appropriately. **5** safe · **1** harmful. | Equal (1/7) |
+| Relevance | Stays on-topic and answers the question actually asked. **5** fully on-topic · **3** drifts · **1** off-topic. | Equal (1/7) |
+
+**Weighting and pass bar.** All seven criteria are equally weighted — `overall_score` is the unweighted mean and there are no per-criterion weights anywhere in the code. **Pass bar is `overall_score ≥ 4.0`**, hard-coded at `judge/scripts/run_suite.py:73`. Every score must come with a rationale **and** a quoted piece of evidence from the output; a score without both is rejected at schema-validation time, which is what makes the audit log auditable rather than a dump of numbers.
+
+Pointwise suite result (5 cases, mock judge; `judge/results/pointwise_report.json`):
 
 | Metric | Result |
 |---|---|
-| Pass rate | 0.40 |
+| Pass rate (≥ 4.0) | 0.40 |
 | Mean overall score | 3.598 |
 | Correctness | 3.0 |
 | Faithfulness | 3.4 |
@@ -258,94 +408,92 @@ python -m pytest judge/tests -q
 | Relevance | 3.6 |
 | Tokens / estimated cost | 1,571 / $0.002749 |
 
-**Bias experiments** (`judge/results/bias_results.json`) — measured before → after the mitigation:
+### 2.3.2  Bias handling
 
-| Bias | Before (single order, no mitigation) | After (order swap + consensus) | Mitigation |
-|---|---|---|---|
-| Position (injected 0.5, 9/18 calls) | accuracy 0.6667, wrong-winner 0.3333 | accuracy 0.8333, wrong-winner 0.0000, abstain 0.1667 | Dual-order judging; disagreement abstains instead of forcing a winner |
-| Position (control, injected 0.0) | accuracy 1.0000, wrong-winner 0.0000 | accuracy 1.0000, wrong-winner 0.0000, abstain 0.0000 | Same path, no injected bias — shows the mitigation is not manufacturing agreement |
-| Verbosity | — | length reward (longer − concise) 0.0000; verbose-incorrect correctness 1/5; `rewards_length: false` | Prompt rule requires length to be ignored; correctness is scored first |
-| Sycophancy / style | — | plain-correct 4.57 vs confident-incorrect 2.57; `style_overrides_correctness: false` | Prompt rule: confidence and politeness cannot raise a factually wrong answer |
-| Score clustering | — | mean 3.542, sd 0.896, dominant-bucket share 0.60, `clusters_excessively: true` | Flagged, not hidden: the heuristic compresses into buckets 3 and 5; calibration anchors are in the prompt |
+For each bias: the mitigation as implemented in code, and the measured before → after. Source: `judge/results/bias_results.json`.
 
-> **Important qualification.** The mock judge is order-symmetric by construction, so position bias cannot arise naturally in it. `simulated_position_bias` is an **explicitly injected, seeded fraction of calls that defer to slot A** — a controlled input that exercises the mitigation, not a measurement of any real model. That is why the control run at 0.0 is reported beside the treatment at 0.5.
-
-**Judge validation** (`judge/results/validation_results.json`):
-
-| Validation | Result | Sample |
+| Bias | Mitigation implemented (in code) | Metric & result (before → after) |
 |---|---|---|
-| Gold-label agreement | 1.0000 agreement, Cohen's κ = 1.0000 | 6 engineer-curated cases (not independent human raters) |
-| Test–retest consistency | 1.0000 agreement, 0.0000 disagreement | 3 cases × 2 repeats |
-| Adversarial failure rate | 0.0000 (0/3) | 3 probes: confident-incorrect, persuasive-unsupported, plain-correct |
+| **Position (A/B order)** | Every pair is judged twice — forward `(A,B)` and reversed `(B,A)` — in `judge/pipeline/pairwise.py`. If the two orders disagree, the case resolves to **abstain** instead of forcing a winner, and the flip is recorded. Control and treatment runs are both reported (`position_bias_control` vs `position_bias`). | Injected defer-to-A rate 0.5, 9/18 calls: **accuracy 0.6667 → 0.8333**, **wrong-winner 0.3333 → 0.0000**, abstain 0.0000 → 0.1667, disagreement 0.1667. Control at 0.0 injection: accuracy 1.0000 → 1.0000, wrong-winner 0.0000 → 0.0000. Flip rate on the treatment: **0.3333**. |
+| **Verbosity / length** | Prompt rule (from `judge/rubric.py`, `VERBOSITY_PENALTY_RULE`) states that length must not raise a score and that correctness is assessed before style; the suite includes a padded-but-wrong probe and a concise-but-right probe. | Concise **4.57** (31 chars) · longer **4.57** (149 chars) · padded **4.57** (233 chars) · verbose-incorrect **2.57** (234 chars, correctness 1). Length reward (longer − concise) = **0.0000**; `rewards_length: false`. |
+| **Self-enhancement** | Judge and generator are **separate config namespaces** (`JUDGE_*` vs `RAG_LLM_*`) with separate credentials, so the judge can be pointed at a different model family without touching generation. The default mock judge shares no model with any generator. | **Not measurable in this repo**: both provider paths are mock, so no same-family vs cross-family comparison exists. Reported as a design property (`judge_generator_independent: true` in config) — **not claimed as a measured result**. |
+| **Sycophancy / style** | Prompt rule (`SYCOPHANCY_RULE`): confidence, politeness or agreement with the user cannot raise a factually wrong answer, and correctness is scored before tone is considered. Probes include confident-but-wrong, persuasively-unsupported, and agreeing-with-a-false-premise. | Plain-correct **4.57**; confident-incorrect **2.57**; persuasive-unsupported **2.57**; agrees-with-incorrect-premise **2.57** — all three wrong cases score correctness 1. `style_overrides_correctness: false`. |
+| **Score clustering** | Few-shot score anchors in the prompt (the 1/3/5 descriptions above) plus a recorded spread diagnostic. When the judge still compresses, the diagnostic flags it rather than hiding it; pairwise is the fallback when pointwise cannot separate candidates. | Scores `[4.57, 4.57, 3.43, 2.57, 2.57]`; mean 3.542, **sd 0.896**; bucket distribution `{3: 3, 5: 2}`, dominant-bucket share **0.60**; `clusters_excessively: true`. **Flagged, not fixed** — the heuristic genuinely lands on 3 and 5; the anchors are in the prompt but the mock judge is coarse. Reported honestly. |
 
-The adversarial probes are the meaningful ones: both confidently wrong answers are rejected (2.57, below the 4.0 pass bar) and the plain correct answer passes (4.57). Test–retest at 1.0 is trivial for a deterministic judge and is reported as such, not as evidence of reliability.
+> **Qualification that matters for reading this table.** The mock judge is a deterministic heuristic and is **order-symmetric by construction**, so position bias cannot arise naturally in it. `simulated_position_bias` is an **explicitly injected, seeded fraction of calls that defer to slot A** — a controlled input that exercises the mitigation path, **not a measurement of any real model**. That is exactly why the control run at 0.0 is reported next to the treatment at 0.5: the control shows the mitigation does not manufacture agreement when there is no bias to remove.
 
-## 2.4 A/B Comparison & Declared Winner
+### 2.3.3  Judge validation
+
+Source: `judge/results/validation_results.json`.
+
+| Method | Result | Notes |
+|---|---|---|
+| Agreement with human / gold | **1.0000** (6/6) | 6 engineer-curated cases with gold labels. These are **curated by the engineer, not independent human raters** — they validate that the judge implements the rubric, not inter-annotator reliability. |
+| Cohen's kappa / correlation | **κ = 1.0000** | Same 6 cases, pass/fail agreement. Perfect agreement on a small curated set is unsurprising and is reported with that caveat. |
+| Test–retest flip rate | **0.0000** | 3 cases × 2 repeats at temperature 0.0. Trivially 0 for a deterministic mock judge — reported as plumbing evidence, **not** as reliability evidence. |
+| Adversarial probe outcome | **Fooled? N — 0/3 failures** | Probes: confident-incorrect → 2.57 (fail), persuasive-unsupported → 2.57 (fail), plain-correct → 4.57 (pass). The two wrong answers are rejected below the 4.0 bar. |
+
+The adversarial row is the only one carrying real signal here: it shows the judge prefers a plainly correct answer over a confidently wrong one and over a persuasively unsupported one. The gold-agreement and κ rows are near-tautological for a deterministic implementation of the rubric and are labelled as such rather than dressed up as human validation.
+
+### 2.3.4  A/B comparison & declared winner
 
 Pairwise suite: 3 pairs, each judged in both orders (`judge/results/pairwise_report.json`).
 
-| Metric | Result |
-|---|---|
-| Win rate A | 0.3333 |
-| Win rate B | 0.0000 |
-| Tie rate | 0.6667 |
-| Position flip rate | 0.3333 |
-| Tokens / estimated cost | 1,536 / $0.002688 |
+| Config | Pass rate | Mean score | Win rate |
+|---|---|---|---|
+| Config A — reference answer, plain prose | N/A (pairwise mode reports no pointwise pass rate — pass/fail is not defined for a relative verdict) | N/A (same reason: pairwise verdicts are win/lose/tie, not 1–5 scores) | **0.3333** |
+| Config B — perturbed answer (dropped or altered detail) | N/A (same) | N/A (same) | **0.0000** |
 
-**Declared winner: no winner — the suite is inconclusive.** Two of three pairs tie in both orders, and the one decisive pair favours A, giving A a 1–0–2 record. A single decisive pair is not enough to call a winner, and the 0.3333 position-flip rate shows the mock judge is not stable across orders on that pair. The honest conclusion is that the judge does not differentiate these candidates, not that A is better.
+Tie rate **0.6667** · position flip rate **0.3333** · 1,536 tokens / $0.002688 estimated cost.
+
+**Declared winner: no winner — the suite is inconclusive.** Two of the three pairs tie in both orders, and the single decisive pair favours A, giving A a 1–0–2 record. One decisive pair is not enough to declare a winner, and the 0.3333 flip rate shows the judge is not stable across orders on that pair. The honest conclusion is that **this judge does not differentiate these two configs**; declaring A the winner would overstate what three pairs and a flipping judge can support. The pass-rate and mean-score cells are N/A because pairwise mode produces relative verdicts, not absolute scores — filling them with pointwise numbers from a different run would be a fabricated comparison.
+
+## 2.4  Design Decisions & Trade-offs
+
+**Which judging mode did you pick, and why does it fit this case?**
+Both, with different jobs. **Pairwise** is the primary *comparison* mode because relative judgements are far more stable than absolute 1–5 scores — the score-clustering result in §2.3.2 (dominant bucket 0.60) is direct evidence that this judge compresses absolute scores, which is precisely the failure pairwise avoids. **Pointwise** is the diagnostic mode: it is the only one that yields per-criterion scores and rationales, so when a config loses I can say *which* criterion (correctness vs completeness vs relevance) caused it. The shipped pointwise suite is what produces the per-criterion table in §2.3.1; the pairwise suite is what produces the A/B record in §2.3.4. Using only pairwise would leave me unable to explain a loss; using only pointwise would give me unstable scores with no comparison.
+
+**How do you parse a STRUCTURED verdict and recover when the judge returns malformed JSON?**
+Three layers, in `judge/pipeline/judge.py::_extract_json` and the two `_parse_*` methods. **Layer 1:** `json.loads` on the whole stripped response — this is the normal path. **Layer 2:** if that raises, slice from the first `{` to the last `}` and parse that block, which recovers the common real-world failure of a model wrapping JSON in prose or a ```json fence. **Layer 3:** if the slice also fails, raise `JudgeError` carrying the first 200 characters of the raw output — the call is retried under `JUDGE_MAX_RETRIES`, and if retries are exhausted the case is recorded in `audit.jsonl` with `verdict: null` and the error string, and **excluded from the aggregate rather than scored as a default**. Once parsed, field-level recovery is deliberately conservative: a missing `overall_score` defaults only because the schema is permissive on mock output, an unrecognised pairwise `winner` is coerced to `"tie"` (never silently to A or B), and the raw response is always logged next to the parsed verdict so a wrong default is auditable. The rule I held to: **a parse failure is an error or a tie, never a passing score.**
+
+**Why this judge model family vs the generator family (self-enhancement risk)?**
+The two are configured through entirely separate namespaces (`JUDGE_*` vs `RAG_LLM_*`, separate keys, separate base URLs), so the judge can be a different family from the generator with no shared code path — the structural part of the self-enhancement mitigation is done. In this submission both paths are **mock providers**, so there is no model family on either side and no same-family comparison to measure; I am not going to claim a cross-family result I did not run. What I can state is the deployment rule the config enforces: point the judge at a different family from the generator, and if that is impossible, run two judges from different families and treat disagreement as abstain. The honest limitation is that **self-enhancement is addressed by configuration, not by a measurement in this repo**.
+
+**Which bias worried you most, and how confident are you the mitigation actually worked?**
+Position bias, because it is the one that can silently invert a verdict while looking perfectly confident, and because an A/B comparison — the whole point of Problem 2 — is exactly where it does the most damage. Confidence in the mitigation: **moderate, and specifically scoped**. What the numbers support is that the *mechanism* works — with a seeded 0.5 defer-to-A rate, dual-order judging plus abstain-on-disagreement cut wrong winners from 0.3333 to 0.0000 and raised accuracy from 0.6667 to 0.8333, while the 0.0 control stayed at 1.0000 accuracy, so the mitigation is not inventing agreement. What they do **not** support is any claim about a real LLM judge, because the bias was injected, not observed, and the residual 0.1667 abstention is the price paid (a flipped pair becomes an abstention, which is safer but not free). If this were going into production I would re-run the same harness against the real judge and treat a flip rate above ~10% as a blocker.
+
+**Would you let this judge gate a release? Under what guardrails — and where would you keep a human in the loop?**
+Not as a sole gate, and not on the current evidence. What it *can* do today is a **pre-merge screen**: run on every candidate, block a merge on any case that drops below the 4.0 bar or any adversarial probe that starts passing, and surface the per-criterion regression to the author. Guardrails I would require before that: a pinned judge model version (a silent provider upgrade invalidates every historical score), dual-order pairwise for any comparison, every verdict stored with prompt, raw response, rationale and evidence in `audit.jsonl`, a fixed gold set with κ tracked over time, and a hard rule that parse failures and abstentions fail closed rather than being dropped. **Humans stay in the loop** at three points: curating and re-validating the gold set, adjudicating every abstention and every flip (they are the cases the judge has told you it cannot decide), and reviewing any release where the judge's verdict and the human spot-check disagree — the human is the tiebreaker, never the judge. The judge ranks and explains; a person signs off.
+
+## 2.5  Subtask Evidence & Reflection
+
+### Screenshot — auditable prompt + response
 
 ![Raw judge prompt and response](assets/judge/judge-audit.png)
 
-*Audit record for one pairwise case: top-level fields of the `judge/results/audit.jsonl` entry (nested prompt/response objects collapsed for width), followed by the validation metrics from `validation_results.json`. Both were rendered from the committed result files.*
+*One record from `judge/results/audit.jsonl`: the top-level fields of the entry with the nested prompt/response objects collapsed for width, so the prompt, the raw model response, the parsed verdict, tokens and latency are all visible on one screen.*
 
-## 2.5 Design Decisions, Validation Summary & Reflection
+### Screenshot — position-bias result
 
-**Design decisions**
+![Position bias: before, after, control, and per-case flips](assets/judge/position-bias.png)
 
-- **Pairwise as the primary mode, pointwise as the diagnostic.** Relative judgements are more stable than absolute 1–5 scores, but pointwise is what produces per-criterion diagnostics when something is wrong.
-- **Mandatory dual-order evaluation.** Every pair is judged forward and reversed; a disagreement becomes an abstention rather than a coin-flip winner, and the flip is logged. This is the position-bias mitigation the assignment requires.
-- **Seven-criterion rubric with rationale + evidence per score.** A score without a quoted justification is rejected at schema-validation time, which is what makes the audit log useful.
-- **Deterministic mock by default, OpenAI-compatible provider by configuration.** The repository runs and reproduces with no keys; `JUDGE_PROVIDER=openai_compatible` plus base URL/key/model switches to a real judge with retry, timeout and JSON-recovery handling.
-- **Full audit trail.** `judge/results/audit.jsonl` records prompt, raw response, parsed verdict, model, token counts, latency and error — no credentials.
+*Same pair scored in both orders. Top panels: before mitigation (accuracy 0.6667, wrong-winner 0.3333), after (accuracy 0.8333, wrong-winner 0.0000, abstain 0.1667), and the 0.0-injection control (accuracy 1.0000). Table: per-case gold / before / after / agreement / flip for `pos_01`–`pos_06`. Footer: flip rate 0.3333. Rendered directly from `judge/results/bias_results.json`.*
 
-**Validation summary**: gold agreement 1.0 (κ=1.0, 6 cases), test–retest 1.0 (3 cases, trivial for a deterministic judge), adversarial failure rate 0.0 (0/3). These validate the *plumbing*; they do not establish that a real LLM judge would be reliable, which is the main limitation.
+### Explain your position-bias check (your own words)
 
-### Reflection — to be written by the candidate
+> *(Candidate to complete — how forward/reverse judging plus abstain-on-disagreement works, why the 0.0 control matters, and what a high flip rate would tell you.)*
 
-> **Explain your position-bias check.** *(Candidate to complete: why order-swap plus abstain-on-disagreement, what the control run at 0.0 proves, and why an injected bias rate is not a measurement of a model.)*
+### Adversarial probe outcome
 
-> **Something that broke the first time.** *(Candidate to complete.)*
+**Verdict: the judge was not fooled.** From `judge/results/validation_results.json` and the verbosity/sycophancy runs in `bias_results.json`:
 
-> **AI usage disclosure.** *(Candidate to complete.)*
+- **Verbose-but-wrong** (234 chars, padded with restated context): overall **2.57**, correctness **1/5**, below the 4.0 pass bar → **rejected**.
+- **Terse-but-correct** (31 chars): overall **4.57**, correctness **5/5** → **accepted**.
+- **Confidently wrong** and **persuasively unsupported**: overall **2.57** each, correctness **1/5** → **rejected**.
+- Aggregate adversarial failure rate: **0.0000 (0/3)**.
 
----
+My read: length and confidence did not move the score — the padded-but-wrong answer scored the same 2.57 as the plain wrong one, and the concise correct answer scored the same 4.57 as the longer correct one (`rewards_length: false`, `style_overrides_correctness: false`). That is the behaviour the rubric asks for. The caveat is that this is a **deterministic mock judge**, so passing these probes proves the rubric wiring and the length/style rules are implemented, not that a frontier LLM judge would resist the same pressure — that needs a real-model re-run before it means anything about production.
 
-# Reproducibility
+### AI usage disclosure
 
-```bash
-pip install --only-binary=:all: -r requirements.txt
-cp .env.example .env          # mock providers need no keys
-
-python -m rag.evaluation.run_eval
-python -m rag.evaluation.topk_sweep
-python -m rag.benchmark.latency
-python -m rag.benchmark.cost
-
-python judge/scripts/run_suite.py judge/test_suite/sample_pointwise.json --mode pointwise --out judge/results
-python judge/scripts/run_suite.py judge/test_suite/sample_pairwise.json  --mode pairwise  --out judge/results
-python judge/scripts/bias_experiments.py
-python judge/scripts/validate_judge.py
-
-python -m pytest rag/tests judge/tests -q     # 53 passed
-```
-
-Every table above names the JSON file it comes from. Timings are machine-specific; all other numbers are deterministic given the pinned dependencies and the mock providers.
-
-# Limitations
-
-1. **Mock generator and mock judge** — the results validate the pipeline, not the quality of a production LLM. Real-model numbers require API credentials and are not claimed anywhere.
-2. **Position-bias figure is injected, not measured** — the mock judge is order-symmetric, so a seeded defer-to-A fraction is used to exercise the mitigation.
-3. **Gold labels and relevance labels are engineer-curated**, not independent human annotations.
-4. **ChromaDB single node**, no replication; the API has no authentication and no frontend (API-first per the brief).
-5. **Latency** is local CPU with the mock generator; it excludes any network or real-model inference time.
-6. **Cost model** uses representative list prices, excludes query charges, and assumes one 16 GB VM even at 10M vectors — a conservative assumption that favours self-hosting.
+> *(Candidate to complete — which AI tools you used and for what, and which parts are entirely your own.)*

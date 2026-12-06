@@ -369,12 +369,17 @@ def test_explicit_mock_mode_works():
     gen.provider = "mock"
     gen.model = "mock-judge"
 
-    result = gen.generate("What is 2+2?", [_make_chunk("The answer is 4.")])
+    # The mock is extractive: it quotes sentences from the retrieved chunks and
+    # abstains when no sentence shares a content word with the question, so the
+    # fixture needs a full sentence that overlaps the question lexically.
+    chunk = _make_chunk("The standard refund window is 30 days from purchase.")
+    result = gen.generate("What is the refund window?", [chunk])
 
     assert result.provider == "mock"
     assert result.error is None
     assert result.api_call_count == 0
-    assert "4" in result.answer
+    assert "30 days" in result.answer
+    assert result.citations and result.citations[0]["chunk_id"] == chunk.chunk_id
 
 
 def test_no_credentials_in_error_message():

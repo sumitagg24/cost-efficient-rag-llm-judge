@@ -162,16 +162,17 @@ states the answer cannot be determined.
 
 Analytical estimates (384-dim float32, ~2KB/vector with metadata):
 
-| Vectors | Self-hosted ($/mo) | Managed ($/mo) | Cheaper |
-|---------|-------------------|----------------|---------|
-| 100,000 | 58.42 | 0.14 | managed |
-| 1,000,000 | 58.65 | 1.43 | managed |
-| 10,000,000 | 60.88 | 14.31 | managed |
+| Vectors | Self-hosted infra ($/mo) | Self-hosted TCO* ($/mo) | Managed ($/mo) | Cheaper on TCO |
+|---------|--------------------------|--------------------------|----------------|----------------|
+| 100,000 | 58.42 | 1,018.42 | 140.16 | managed |
+| 1,000,000 | 58.65 | 1,018.65 | 140.16 | managed |
+| 10,000,000 | 60.88 | 1,020.88 | 1,401.60 | self-hosted |
 
-Self-hosted cost is dominated by the always-on VM (~$58/mo), so at small scale
-the managed service is cheaper; at very large scale the self-hosted VM cost is
-amortized and becomes competitive. See `docs/technical_decisions.md` and
-`benchmark/cost.py` for full assumptions.
+\*TCO adds 0.08 FTE of operations labour ($960/mo) to the infra line — the cost
+most "local is free" comparisons omit. Infra alone favours self-hosting at
+every size; with ops priced in, the crossover is around 10M vectors, where the
+managed tier adds a second pod. See `benchmark/cost.py` and
+`../submission/FINAL_SUBMISSION.md` §1.3.3 for full assumptions.
 
 ## Observability
 
