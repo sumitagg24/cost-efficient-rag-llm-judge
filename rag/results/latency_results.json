@@ -6,29 +6,29 @@
   "ingestion": {
     "files": 5,
     "total_chunks": 11,
-    "elapsed_seconds": 0.3699,
-    "chunks_per_second": 29.73
+    "elapsed_seconds": 0.1777,
+    "chunks_per_second": 61.89
   },
   "embedding": {
     "texts": 50,
-    "elapsed_seconds": 0.4405,
-    "ms_per_1000_texts": 8.811
+    "elapsed_seconds": 0.1389,
+    "ms_per_1000_texts": 2.778
   },
   "retrieval": {
     "queries": 8,
     "latencies_ms": [
-      105.851,
-      38.752,
-      54.64,
-      29.018,
-      37.923,
-      28.837,
-      28.665,
-      27.801
+      102.434,
+      33.03,
+      28.502,
+      28.634,
+      32.635,
+      30.348,
+      34.773,
+      29.861
     ],
-    "p50_ms": 33.47,
-    "p95_ms": 87.927,
-    "mean_ms": 43.936,
+    "p50_ms": 31.492,
+    "p95_ms": 78.753,
+    "mean_ms": 40.027,
     "retrieved_chunk_counts": [
       5,
       5,

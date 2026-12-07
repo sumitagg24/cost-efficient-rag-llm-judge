@@ -40,7 +40,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.305,
+    "generation_latency_ms": 0.16,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -79,7 +79,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.172,
+    "generation_latency_ms": 0.163,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -127,7 +127,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.285,
+    "generation_latency_ms": 0.398,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -184,7 +184,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.23,
+    "generation_latency_ms": 0.21,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -232,7 +232,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.263,
+    "generation_latency_ms": 0.126,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -271,7 +271,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.165,
+    "generation_latency_ms": 0.162,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -349,7 +349,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.234,
+    "generation_latency_ms": 0.202,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -388,7 +388,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.198,
+    "generation_latency_ms": 0.177,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -436,7 +436,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.186,
+    "generation_latency_ms": 0.138,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -484,7 +484,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.221,
+    "generation_latency_ms": 0.159,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -532,7 +532,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.243,
+    "generation_latency_ms": 0.182,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -570,7 +570,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.192,
+    "generation_latency_ms": 0.165,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -618,7 +618,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.187,
+    "generation_latency_ms": 0.201,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -666,7 +666,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.173,
+    "generation_latency_ms": 0.212,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -714,7 +714,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.27,
+    "generation_latency_ms": 0.255,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -761,7 +761,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.22,
+    "generation_latency_ms": 0.237,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -798,7 +798,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.252,
+    "generation_latency_ms": 0.384,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -837,7 +837,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.285,
+    "generation_latency_ms": 0.153,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,
@@ -885,7 +885,7 @@
       "rationale": "Embedding-based scoring: sentence-to-chunk max cosine for groundedness, question-answer cosine for relevance, and citation-index validity.",
       "method": "embedding"
     },
-    "generation_latency_ms": 0.246,
+    "generation_latency_ms": 0.207,
     "prompt_tokens": null,
     "completion_tokens": null,
     "total_tokens": null,

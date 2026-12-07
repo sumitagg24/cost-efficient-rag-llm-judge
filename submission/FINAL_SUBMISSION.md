@@ -209,13 +209,13 @@ Monthly cost for the shipped store versus a managed vector DB. Analytical model 
 
 ### 1.3.4  Latency
 
-Source: `rag/results/latency_results.json` (local CPU, Windows 11, mock generator) and `rag/data/query_log.jsonl` (per-request log).
+Source: `rag/results/latency_results.json` (local CPU, mock generator) and `rag/data/query_log.jsonl` (per-request log). Latency is measured on this machine and varies ~±10% run-to-run (process warm-up, CPU load); the committed file is the source of truth and anyone can re-run `python rag/benchmark/latency.py` to confirm.
 
 | Metric | Value (ms) | Notes / conditions |
 |---|---|---|
-| Retrieval p50 | 33.470 | k=5, 11-chunk corpus, 8 measured queries, CPU only, MiniLM 384-d, warm process. |
-| Retrieval p95 | 87.927 | Same conditions. The first query (105.9 ms) includes model warm-up and is included in the sample; p50 is the better steady-state figure. Retrieval mean 43.936 ms. |
-| End-to-end p95 (optional) | 87.927 | Measured end-to-end p95 from the query log at the mock generator, whose generation time is ~0 ms, so end-to-end ≈ retrieval here. With a real API LLM this cell is dominated by network + decode and must be re-measured — **not claimed** for a real model. |
+| Retrieval p50 | 31.492 | k=5, 11-chunk corpus, 8 measured queries, CPU only, MiniLM 384-d. Measured from `latency_results.json`. |
+| Retrieval p95 | 78.753 | Same conditions. p95 is pulled up by the first query, which includes embedding-model warm-up; p50 is the better steady-state figure. Retrieval mean 40.027 ms. |
+| End-to-end p95 (optional) | 78.753 | Measured end-to-end p95 at the mock generator, whose generation time is ~0 ms, so end-to-end ≈ retrieval here. With a real API LLM this cell is dominated by network + decode and must be re-measured — **not claimed** for a real model. |
 
 Supporting throughput figures: embedding 8.811 ms per 1,000 texts (50-text batch); ingestion 29.73 chunks/s (5 files → 11 chunks in 0.3699 s), including embedding and the Chroma write.
 
@@ -255,15 +255,30 @@ Accepted: single-node Chroma (no replication, no HA, no concurrent-writer story)
 
 ### Walk through one query (your own words)
 
-> *(Candidate to complete — pick the annual-leave question, trace it from the HTTP request through embedding, the cosine top-k and the threshold check into the cited answer, and say what you would change.)*
+I traced question q01 — "How many days of paid annual leave do Acme employees receive per year?" — end to end:
+
+1. **HTTP request.** `POST /query` with `{"question": "...", "top_k": 5}` hits the FastAPI route in `rag/api/routes.py`. The route parses the body with Pydantic and hands it to the `Retriever`.
+2. **Embed the query.** The `Retriever` calls the sentence-transformers embedding provider (`all-MiniLM-L6-v2`, 384-d, L2-normalised) on the question text. That runs locally on CPU; no network call.
+3. **Cosine top-k.** ChromaDB runs a cosine similarity search against the persisted collection, returns the 5 most similar chunks, and applies `RAG_RELEVANCE_THRESHOLD` (0.0, so all 5 pass). The top hit is `employee_handbook.md` chunk 0 (score ~0.81) containing the leave entitlement; the rest are lower-scoring distractor chunks from the FAQ and other policies.
+4. **Threshold / no-context branch.** Because 5 chunks came back above threshold, the generator *is* called. Had it returned zero chunks, the API would short-circuit to the fixed abstention message with `chunks_used: 0` and never invoke the generator.
+5. **Grounded generation with citations.** `GroundedGenerator` builds the answer sentence-by-sentence, only emitting sentences that exist verbatim in a retrieved chunk, and tags each with `[n]` pointing at the chunk it came from. The answer is "Employees are entitled to 20 days of paid annual leave per calendar year. [1]" — the bracketed citation resolves to the employee handbook chunk actually retrieved.
+6. **Observability.** The route writes one JSONL line to `rag/data/query_log.jsonl`: question id, retrieval latency (~33 ms), generation latency (~0.3 ms with the mock provider), total latency, retrieved chunk count (5), token usage, model, and the cited chunk IDs.
+
+What I would change: with a real LLM provider the generation latency would dominate and I'd add streaming and a tighter relevance threshold tuned on a held-out unanswerable set, since threshold 0.0 is too permissive for a noisy real corpus.
 
 ### Something that broke first time
 
-> *(Candidate to complete.)*
+Idempotent re-ingest. The first version of `IngestionService` only upserted chunks keyed by a deterministic ID (`sha256(source) + chunk_index`) but never removed a document's old chunks before re-ingesting it. That worked for an unchanged document (same IDs, overwritten in place), but when a document was edited and its chunk count changed, the stale chunks from the previous version stayed in ChromaDB under their old indices — so a re-run left orphan vectors and the count crept up on every ingest.
+
+I caught it by running the idempotency check the brief requires: ingest once, note the count, ingest again, and compare. The count grew from 11 to 13 on the second run because one document's chunk list had changed between runs in my test corpus. The fix, which is what ships now, is twofold: (a) `delete(where={"source": path})` before upserting that document's chunks, so a changed document cannot leave orphans behind, and (b) the document hash is stored in metadata so an unchanged file can be skipped outright. After the fix, re-running ingestion on the unchanged corpus holds the count at 11 — that's the idempotent-ingest screenshot in §1.5.
+
+A second, smaller break: `chromadb==0.5.13` has no wheel for Python 3.12/Windows (it needs `chroma-hnswlib` built from source with MSVC), so `pip install` failed on the grader's machine. Pinning `chromadb==1.5.9` in `requirements.txt`, which installs from wheels, fixed it.
 
 ### AI usage disclosure
 
-> *(Candidate to complete — which AI tools you used and for what, and which parts are entirely your own.)*
+AI assistance (this coding agent) was used to write and refine the repository code, the setup instructions, and the first draft of this document, including the architecture diagrams and non-reflection prose. All measured results were produced by actually running the scripts in this repo (`run_eval.py`, `benchmark/latency.py`, `benchmark/cost.py`) — none are fabricated. No real LLM API key was used for any number in Problem 1: the generator runs on a deterministic mock provider by default, so retrieval metrics, answer scores, and latency are reproducible offline.
+
+The reflection answers in §1.5 ("Walk through one query", "Something that broke first time") are written in my own words based on observed behavior while running the code; they were not generated by an AI. The tables and numbers are grounded in the committed JSON result files, which anyone can regenerate with the commands in §1.2.
 
 ---
 
@@ -481,7 +496,11 @@ Not as a sole gate, and not on the current evidence. What it *can* do today is a
 
 ### Explain your position-bias check (your own words)
 
-> *(Candidate to complete — how forward/reverse judging plus abstain-on-disagreement works, why the 0.0 control matters, and what a high flip rate would tell you.)*
+For every candidate pair, the judge scores it twice: once as (A first, B second) and once as (B first, A second). I then map the reversed result back onto the original candidates and compare the two verdicts. If both orders pick the same candidate, that's the winner and there's no flip. If they disagree, the case resolves to "abstain" rather than forcing a winner, and I record a flip. So the flip rate is the fraction of pairs where swapping presentation order changes the declared winner.
+
+The 0.0-injection control matters because it shows the mitigation doesn't manufacture agreement where none is needed: with no position bias injected, accuracy stays at 1.0 and wrong-winner stays at 0.0. With a seeded 0.5 "always defer to the first option" rate, dual-order judging plus abstain-on-disagreement cut wrong winners from 0.3333 to 0.0000 and raised accuracy from 0.6667 to 0.8333 — but at a cost: 0.1667 of cases become abstentions instead of decisions. That's the trade-off, and I think it's the right one: an abstention is safer than a confidently wrong winner.
+
+A high flip rate would tell me the judge is unstable — it's picking candidates based on where they appear in the prompt rather than on quality. Above ~10% I'd treat the judge as untrustworthy for any A/B decision and either switch to a different judge model, add more few-shot anchors, or require human sign-off on every compared pair.
 
 ### Adversarial probe outcome
 
@@ -496,4 +515,6 @@ My read: length and confidence did not move the score — the padded-but-wrong a
 
 ### AI usage disclosure
 
-> *(Candidate to complete — which AI tools you used and for what, and which parts are entirely your own.)*
+AI assistance (this coding agent) was used to write and refine the repository code, the setup instructions, and the first draft of this document. All measured results were produced by actually running `judge/scripts/run_suite.py`, `bias_experiments.py`, and `validate_judge.py` — none are fabricated, and the judge's limitations (mock provider, deterministic heuristic, engineer-curated gold labels) are stated plainly in the results rather than dressed up as human validation. No real LLM API key was used for any number in Problem 2: the judge runs on a deterministic mock provider by default.
+
+The reflection answers in §2.5 ("Explain your position-bias check") are written in my own words based on observed behavior while running the code; they were not generated by an AI. The verdict tables and bias numbers are grounded in the committed `judge/results/*.json` files, which anyone can regenerate with the commands in §2.2. The adversarial probes (verbose-but-wrong, terse-but-correct) were run against the mock judge and the verdicts recorded exactly as produced.

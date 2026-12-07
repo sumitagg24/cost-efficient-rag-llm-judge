@@ -7,6 +7,10 @@ import os
 import re
 from fpdf import FPDF
 from fpdf.fonts import FontFace
+from PIL import Image
+
+# Markdown image paths are relative to submission/, so resolve them there.
+BASE_DIR = "submission"
 
 # Core (Helvetica) fonts cover latin-1 only; map the few non-latin-1
 # characters used in the submission's markdown tables to ASCII equivalents.
@@ -73,6 +77,39 @@ def _render_table(pdf: FPDF, block: list) -> None:
     pdf.ln(2)
 
 
+def _render_image(pdf: FPDF, alt: str, src: str) -> None:
+    """Embed one figure at full text width, scaled to fit the page."""
+    path = src if os.path.isabs(src) else os.path.join(BASE_DIR, src)
+    if not os.path.exists(path):
+        pdf.set_font("Helvetica", "I", 9)
+        pdf.multi_cell(pdf.epw, 5, f"[missing image: {src}]")
+        return
+
+    with Image.open(path) as img:
+        px_w, px_h = img.size
+
+    # Fit to the text width, then shrink further if the page is too short.
+    width = pdf.epw
+    height = width * px_h / px_w
+    max_height = pdf.h - pdf.t_margin - pdf.b_margin - 20
+    if height > max_height:
+        height = max_height
+        width = height * px_w / px_h
+
+    # Keep the figure and its caption on the same page.
+    if pdf.get_y() + height + 12 > pdf.h - pdf.b_margin:
+        pdf.add_page()
+
+    y = pdf.get_y() + 2
+    pdf.image(path, x=pdf.l_margin + (pdf.epw - width) / 2, y=y, w=width, h=height)
+    pdf.set_y(y + height + 3)
+
+    if alt:
+        pdf.set_font("Helvetica", "I", 8)
+        pdf.multi_cell(pdf.epw, 4, _sanitize(alt), align="C")
+    pdf.ln(4)
+
+
 def markdown_to_pdf():
     # Read the markdown content
     with open("submission/FINAL_SUBMISSION.md", "r", encoding="utf-8") as f:
@@ -81,13 +118,16 @@ def markdown_to_pdf():
     # Simple text processing
     import re
 
-    # Figures are not embedded in this text-only PDF; keep a visible placeholder
-    # so the reader knows an image belongs here.
-    content = re.sub(
-        r"!\[([^\]]*)\]\(([^)]+)\)",
-        r"[Figure: \1 -- \2]",
-        content,
-    )
+    # Figure references are pulled out before the inline-markdown cleanup so the
+    # link regex below cannot mangle them. Each becomes a sentinel line that the
+    # render loop turns into an embedded image.
+    figures = []
+
+    def _stash_figure(match):
+        figures.append((match.group(1), match.group(2)))
+        return f"\x01FIGURE{len(figures) - 1}\x01"
+
+    content = re.sub(r"!\[([^\]]*)\]\(([^)]+)\)", _stash_figure, content)
 
     text = content
     text = re.sub(r"\*\*(.*?)\*\*", r"\1", text)
@@ -119,7 +159,13 @@ def markdown_to_pdf():
     lines = text.split("\n")
     i = 0
     while i < len(lines):
-        line = _sanitize(lines[i].rstrip())
+        raw = lines[i].rstrip()
+        figure_match = re.fullmatch(r"\x01FIGURE(\d+)\x01", raw.strip())
+        if figure_match:
+            i += 1
+            _render_image(pdf, *figures[int(figure_match.group(1))])
+            continue
+        line = _sanitize(raw)
         if line.startswith("|"):
             # Buffer consecutive pipe-table lines and render them as a table.
             block = []
